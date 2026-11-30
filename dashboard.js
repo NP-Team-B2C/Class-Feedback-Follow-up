@@ -35,6 +35,20 @@ function showSection(name) {
 }
 
 const ready = () => state.me && state.sheetId;
+
+async function getPersonal() {
+    const { personal } = await local('personal');
+    state.personal = personal || {};
+    return state.personal;
+}
+async function savePersonal(changes) {
+    const next = { ...(await getPersonal()), ...changes };
+    await save({ personal: next });
+    state.personal = next;
+    return next;
+}
+const sendMode = () => state.personal.mode === 'send';
+const SEND_WARNING = 'Runs will SEND the emails to learners straight from your Gmail, with no review step. Scheduled runs (Monday 10:00, Friday 12:00 IST) will send too. Continue?';
 const sheetUrl = (id) => `https://docs.google.com/spreadsheets/d/${id}/edit`;
 
 // ---------- setup ----------
@@ -56,6 +70,11 @@ async function renderSetup() {
         : '<span class="dot no"></span>Not set';
 
     $('auto-run').checked = autoRun !== false;
+    await getPersonal();
+    document.querySelectorAll('input[name=mode]').forEach((r) => { r.checked = r.value === (sendMode() ? 'send' : 'draft'); });
+    $('mode-state').innerHTML = sendMode()
+        ? '<span class="dot wait"></span><b>Sending is on.</b> Learners get the email without you reviewing it.'
+        : '<span class="dot ok"></span>Drafts: nothing is sent until you send it from Gmail.';
     const st = await chrome.runtime.sendMessage({ type: 'status' });
     $('next-run').textContent = autoRun !== false ? `Next automatic run: ${istTime(st.nextRun)}` : 'Automatic runs are off.';
 }
@@ -125,6 +144,17 @@ $('check-sites').addEventListener('click', async () => {
     }
     $('sites-state').innerHTML = out.join(' &nbsp; ');
 });
+
+document.querySelectorAll('input[name=mode]').forEach((radio) => radio.addEventListener('change', async () => {
+    const mode = radio.value;
+    if (mode === 'send' && !confirm(SEND_WARNING)) {
+        renderSetup();
+        return;
+    }
+    await savePersonal({ mode });
+    renderSetup();
+    renderRun();
+}));
 
 $('auto-run').addEventListener('change', async () => {
     await save({ autoRun: $('auto-run').checked });
@@ -374,16 +404,21 @@ async function renderRun() {
     $('run-now').disabled = st.running || !ready();
     $('run-progress').hidden = !st.running;
     $('run-progress').textContent = st.running ? `Running: ${st.progress || 'working'}…` : '';
-    if (state.me) $('gmail-link').href = `https://mail.google.com/mail/?authuser=${encodeURIComponent(state.me.email)}#drafts`;
+    await getPersonal();
+    $('run-now').textContent = sendMode() ? 'Run now (sends emails)' : 'Run now';
+    if (state.me) {
+        $('gmail-link').href = `https://mail.google.com/mail/?authuser=${encodeURIComponent(state.me.email)}#${sendMode() ? 'sent' : 'drafts'}`;
+        $('gmail-link').textContent = sendMode() ? 'Open my Gmail Sent' : 'Open my Gmail Drafts';
+    }
     const r = st.lastRun;
     const box = $('run-summary');
     if (!r) { box.innerHTML = '<p class="muted">No runs yet. Click Run now to try it.</p>'; return; }
-    let html = `<p><b>Last run:</b> ${esc(istTime(Date.parse(r.at)))} (${r.trigger === 'schedule' ? 'scheduled' : 'Run now'})${r.from ? `, classes from ${esc(prettyDate(r.from))} to ${esc(prettyDate(r.to))}` : ''}</p>`;
+    let html = `<p><b>Last run:</b> ${esc(istTime(Date.parse(r.at)))} (${r.trigger === 'schedule' ? 'scheduled' : 'Run now'}, ${r.mode === 'send' ? 'sending' : 'drafts'})${r.from ? `, classes from ${esc(prettyDate(r.from))} to ${esc(prettyDate(r.to))}` : ''}</p>`;
     if (r.error) html += `<div class="error">${esc(r.error)}</div>`;
     if (r.ratings != null && !r.error) {
         html += `<p class="small">${r.ratings} ratings, ${r.low} low. Yours: ${r.mine} (${r.alreadyDone} already done). Other people's: ${r.others}.</p>`;
     }
-    html += `<h3>Drafts created (${r.drafted.length})</h3>${list(r.drafted, (d) => `${esc(d.className)}, ${esc(prettyDate(d.date))}: ${studentLink(d.studentId)}${d.cc ? ` <span class="small muted">+${d.cc} CC</span>` : ''}`)}`;
+    html += `<h3>${r.mode === 'send' ? 'Emails sent' : 'Drafts created'} (${r.drafted.length})</h3>${list(r.drafted, (d) => `${esc(d.className)}, ${esc(prettyDate(d.date))}: ${studentLink(d.studentId)}${d.cc ? ` <span class="small muted">+${d.cc} CC</span>` : ''}`)}`;
     if (r.failed.length) html += `<h3 class="bad">Failed (${r.failed.length}), retried on the next run</h3>${list(r.failed, (d) => `${esc(d.className)}: ${studentLink(d.studentId)}: ${esc(d.reason)}`)}`;
     if (r.skipped.length) html += `<h3>Skipped (${r.skipped.length})</h3>${list(r.skipped, (d) => `${esc(d.className)}: ${studentLink(d.studentId)}: ${esc(d.reason)}`)}`;
     if (r.noSender && r.noSender.length) html += `<h3 class="warn">Low ratings on topics with no Sender (${r.noSender.length})</h3>${list(r.noSender, (d) => `${esc(d.topic)} <span class="small muted">in ${esc(d.tab)}</span>`)}`;
@@ -394,6 +429,8 @@ async function renderRun() {
 }
 
 $('run-now').addEventListener('click', async () => {
+    await getPersonal();
+    if (sendMode() && !confirm('Sending is on: this run will send the emails to learners now. Continue?')) return;
     const r = await chrome.runtime.sendMessage({ type: 'run' });
     if (r && r.error) showError(r.error);
     renderRun();
@@ -407,8 +444,7 @@ const SAMPLE = {
 };
 
 async function renderTemplate() {
-    const { personal } = await local('personal');
-    state.personal = personal || {};
+    await getPersonal();
     const team = state.model ? state.model.settings : DEFAULT_SETTINGS;
     $('team-template').textContent = `Subject: ${team.subject}\n\n${team.body}`;
     const own = state.personal.template;
@@ -449,9 +485,7 @@ $('save-template').addEventListener('click', () => guard(async () => {
         if (unknown.length) throw new Error(`Unknown placeholder(s): ${unknown.map((k) => `{${k}}`).join(', ')}`);
         if (!subject || !body.trim()) throw new Error('Subject and body are both needed.');
     }
-    const personal = { senderName: $('sender-name').value.trim(), template: useOwn ? { subject, body } : null };
-    await save({ personal });
-    state.personal = personal;
+    await savePersonal({ senderName: $('sender-name').value.trim(), template: useOwn ? { subject, body } : null });
     $('template-state').textContent = 'Saved.';
     setTimeout(() => { $('template-state').textContent = ''; }, 2000);
 }));

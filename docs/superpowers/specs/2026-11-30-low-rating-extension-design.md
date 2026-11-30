@@ -146,7 +146,17 @@ Placeholders: {first_name} {full_name} {class_name} {class_date} {topic} {low_ar
 - Manual end-to-end with one Sender on one tab, using **Run now** on a past week, then
   checking the drafts in Gmail and the rows in the Drafted tab.
 
+## Drafts or send (added 2026-11-30)
+
+Each person chooses in Setup: **drafts** (default) or **send straight away**, for the topics
+they're Sender for.
+- Sending uses Gmail `messages.send`, which the `gmail.compose` permission already covers,
+  so nobody has to reconnect.
+- Sent emails are recorded in Drafted as status `sent` with the Gmail message id. That counts
+  as done for deduplication, exactly like `drafted`.
+- Safeguards: turning sending on asks for confirmation, and so does Run now while sending is on.
+  The popup and Runs page show the mode, and the summary and notification say "sent".
+
 ## Later (not in this build)
 
-- Sending automatically instead of drafting (`gmail.compose` already allows it): a team setting.
 - Adding the class's own scheduled cohort to question 600, to place clashing topics without asking.

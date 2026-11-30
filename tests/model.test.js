@@ -154,8 +154,10 @@ test('takenKeys: drafted and fresh claims count, stale claims and failures do no
         { key: 'b', sender: 'x@ik.com', status: 'claimed', time: iso(10 * 60e3) },
         { key: 'c', sender: 'x@ik.com', status: 'claimed', time: iso(3 * 3600e3) },
         { key: 'd', sender: 'x@ik.com', status: 'failed: Gmail said no', time: iso(60e3) },
+        { key: 'e', sender: 'x@ik.com', status: 'sent', time: iso(9 * 864e5) },
+        { key: 'f', sender: 'x@ik.com', status: 'released: Uplevel signed out', time: iso(60e3) },
     ]);
-    assert.deepEqual([...takenKeys(d, NOW)].sort(), ['a', 'b']);
+    assert.deepEqual([...takenKeys(d, NOW)].sort(), ['a', 'b', 'e']);
 });
 
 test('winners: the first live row per key wins', () => {

@@ -84,13 +84,16 @@ Use your normal Chrome profile, the one where you use Gmail, Metabase and Upleve
       That's creating Gmail drafts, the team sheet, and your name and email.
    2. **Team sheet:** paste the link you were sent → Save.
    3. **Metabase and Uplevel:** sign in to both in normal tabs, then click **Check both**.
-   4. **Schedule:** leave it on, so drafts are created on Mondays 10:00 and Fridays 12:00 (India time).
+   4. **Drafts or send:** start with **drafts**: they appear in your Gmail Drafts for you to
+      review and send. Once you trust the emails, you can switch to **send straight away**.
+      This only affects topics where you're the Sender, and it asks you to confirm first.
+   5. **Schedule:** leave it on, so it runs on Mondays 10:00 and Fridays 12:00 (India time).
 4. **Claim your topics.** Go to **My topics**, pick a tab, and then either:
    - **Make me Sender for this whole tab**; or
    - use **Me as Sender** on a section's *All topics* row (the whole section), or on single topics.
    - Add co-owners with **Edit** → CC, either for the whole section (All topics row) or for one topic.
-5. **First test.** On the **Runs** page, click **Run now**. Then check your Gmail **Drafts**,
-   and the **Drafted** tab of the sheet.
+5. **First test, in drafts mode.** On the **Runs** page, click **Run now**. Then check your
+   Gmail **Drafts**, and the **Drafted** tab of the sheet.
 
 ### Updating to a new version
 

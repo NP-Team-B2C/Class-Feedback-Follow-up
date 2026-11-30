@@ -71,7 +71,7 @@ function notify(summary) {
     if (summary.error) {
         message = summary.error;
     } else {
-        const parts = [`${summary.drafted.length} draft(s) created in your Gmail`];
+        const parts = [summary.mode === 'send' ? `${summary.drafted.length} email(s) sent from your Gmail` : `${summary.drafted.length} draft(s) created in your Gmail`];
         if (summary.failed.length) parts.push(`${summary.failed.length} failed`);
         if (summary.pendingDecisions.forMe) parts.push(`${summary.pendingDecisions.forMe} class(es) need you to pick a tab`);
         message = `${parts.join(', ')}.`;
@@ -134,12 +134,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
         if (msg.type === 'status') {
             const [{ running, progress }, local] = await Promise.all([
                 chrome.storage.session.get(['running', 'progress']),
-                chrome.storage.local.get(['lastRun', 'sheetId', 'autoRun', 'google']),
+                chrome.storage.local.get(['lastRun', 'sheetId', 'autoRun', 'google', 'personal']),
             ]);
             return {
                 running: !!running, progress: progress || '',
                 lastRun: local.lastRun || null, sheetId: local.sheetId || '', autoRun: local.autoRun !== false,
                 google: local.google || null, nextRun: nextSlot(Date.now(), DEFAULT_SLOTS),
+                mode: local.personal && local.personal.mode === 'send' ? 'send' : 'draft',
             };
         }
         if (msg.type === 'badge') {

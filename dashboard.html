@@ -52,8 +52,15 @@
             <div class="row"><button id="check-sites">Check both</button><span id="sites-state" class="small"></span></div>
         </div>
         <div class="card">
+            <h2>Drafts or send</h2>
+            <label class="row"><input type="radio" name="mode" value="draft"> Save as drafts in my Gmail. I review and send them myself.</label>
+            <label class="row" style="margin-top:6px"><input type="radio" name="mode" value="send"> Send the emails straight away from my Gmail.</label>
+            <p class="small muted" style="margin-top:8px">This is your own setting: it only affects emails for topics where you are the Sender. Either way, every email is recorded in the team sheet's Drafted tab, and a learner never gets the same email twice.</p>
+            <div id="mode-state" class="small"></div>
+        </div>
+        <div class="card">
             <h2>Schedule</h2>
-            <label class="row"><input type="checkbox" id="auto-run"> Create drafts automatically on Mondays 10:00 and Fridays 12:00 (India time)</label>
+            <label class="row"><input type="checkbox" id="auto-run"> Run automatically on Mondays 10:00 and Fridays 12:00 (India time)</label>
             <p class="small muted" id="next-run"></p>
             <p class="small muted">Chrome needs to be open. If it was closed at that time, the run happens the next time Chrome opens.</p>
         </div>
@@ -95,7 +102,7 @@
         <div class="card">
             <div class="row" style="justify-content:space-between">
                 <h2 style="margin:0">Runs</h2>
-                <div class="row"><a id="gmail-link" target="_blank" class="small">Open my Gmail drafts</a><button class="primary" id="run-now">Run now</button></div>
+                <div class="row"><a id="gmail-link" target="_blank" class="small">Open my Gmail</a><button class="primary" id="run-now">Run now</button></div>
             </div>
             <div id="run-progress" class="notice small" style="margin-top:10px" hidden></div>
             <div id="run-summary" style="margin-top:10px"></div>

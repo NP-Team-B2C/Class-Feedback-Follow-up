@@ -1,8 +1,9 @@
 # Low-rating outreach (Chrome extension)
 
 When learners rate a live class low, this extension writes them a personal "what went
-wrong?" email. It creates it as a **draft in your own Gmail**, with your colleagues on that
-topic CC'd. It never sends anything: you review the drafts and send them yourself.
+wrong?" email from **your own Gmail**, with your colleagues on that topic CC'd.
+- By default it saves **drafts** for you to review and send.
+- Each person can switch their own emails to **send automatically** (Setup → Drafts or send).
 
 It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google logins.
 - Ratings come from Metabase question 600 (live class Zoom poll answers).
@@ -25,8 +26,8 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
     Learning" in SwitchUp and ML interview prep), the extension asks those Senders once
     which tab that class belongs to, and remembers it for everyone.
   - If every tab has the same Sender, nothing is asked.
-- **Each learner gets one email per class.** Drafts are recorded in the sheet's **Drafted**
-  tab, as Uplevel student IDs only, and claimed there before drafting. So two people never
+- **Each learner gets one email per class.** Every draft or sent email is recorded in the
+  sheet's **Drafted** tab, as Uplevel student IDs only, and claimed there first. So two people never
   email the same learner about the same class.
 - **When:** Mondays 10:00 and Fridays 12:00 India time, while Chrome is open. A missed run
   happens the next time Chrome opens. Each run looks at the last 7 days of classes, up to
@@ -39,6 +40,7 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
 | Your topics, Senders, CC lists | Extension → My topics, or directly in the sheet. Both are logged in the Change log tab |
 | Team email template, limits, lookback days | The sheet's **Settings** tab (`subject`, `body`, `overall_below`, `any_question_at_or_below`, `lookback_days`) |
 | Your own version of the email, your sign-off name | Extension → Email template |
+| Drafts or send automatically (your emails only) | Extension → Setup → Drafts or send |
 | Turn automatic runs off | Extension → Setup → Schedule |
 
 Template placeholders: `{first_name}` `{full_name}` `{class_name}` `{class_date}` `{topic}`
@@ -46,8 +48,8 @@ Template placeholders: `{first_name}` `{full_name}` `{class_name}` `{class_date}
 
 ## Privacy
 
-- Learner names and emails are only fetched at run time and used to create the drafts in
-  your Gmail. They're never written to the team sheet or stored by the extension.
+- Learner names and emails are only fetched at run time and used to create the drafts, or
+  send the emails, from your Gmail. They're never written to the team sheet or stored by the extension.
 - The sheet holds topics, colleagues' emails, class names and Uplevel student IDs.
 
 ## For developers

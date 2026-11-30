@@ -34,6 +34,7 @@ const r = (id, topic, cls, date, overall, q = [5, 5, 5, 5, 5], cohort = 'ML IP O
 
 function fakes({ rowsByDate = {}, people = {}, metabaseSignedIn = true, uplevelSignedIn = true, gmailFails = new Set() } = {}) {
     const drafts = [];
+    const sent = [];
     const lookups = [];
     return {
         drafts, lookups,
@@ -53,7 +54,13 @@ function fakes({ rowsByDate = {}, people = {}, metabaseSignedIn = true, uplevelS
                 drafts.push(msg);
                 return `draft-${drafts.length}`;
             },
+            async sendMessage(raw) {
+                const msg = Buffer.from(raw.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+                sent.push(msg);
+                return `msg-${sent.length}`;
+            },
         },
+        sent,
     };
 }
 
@@ -277,4 +284,36 @@ test('load reports missing system tabs and adds them', async () => {
     const model = await store.load();
     assert.deepEqual(api.tab(TAB.unplaced)[0], HEADERS[TAB.unplaced]);
     assert.ok(model.programTabs.includes('SwitchUp'));
+});
+
+test('send mode sends instead of drafting, records "sent", and never sends twice', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    const f = fakes({
+        rowsByDate: { '2026-11-28': [r(101, 'Deep Learning I', 'Live DL1', '2026-11-28', 3)] },
+        people: { 101: { name: 'Ravi', email: 'ravi@example.com' } },
+    });
+    const s = await run(api, f, { personal: { mode: 'send' } });
+    assert.equal(s.mode, 'send');
+    assert.equal(s.drafted.length, 1);
+    assert.equal(f.sent.length, 1);
+    assert.equal(f.drafts.length, 0);
+    assert.match(f.sent[0], /^To: ravi@example\.com$/m);
+    assert.equal(drafted(api)[0][7], 'sent');
+    assert.equal(drafted(api)[0][8], 'msg-1');
+    // Next run, in either mode: already done
+    const s2 = await run(api, f, { personal: { mode: 'draft' } });
+    assert.equal(s2.alreadyDone, 1);
+    assert.equal(f.sent.length + f.drafts.length, 1);
+});
+
+test('draft is the default mode', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    const f = fakes({
+        rowsByDate: { '2026-11-28': [r(101, 'Deep Learning I', 'Live DL1', '2026-11-28', 3)] },
+        people: { 101: { name: 'Ravi', email: 'ravi@example.com' } },
+    });
+    const s = await run(api, f);
+    assert.equal(s.mode, 'draft');
+    assert.equal(f.sent.length, 0);
+    assert.equal(f.drafts.length, 1);
 });
