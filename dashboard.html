@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Low-rating outreach</title>
+    <link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<div class="page">
+    <header class="top">
+        <h1>Low-rating outreach</h1>
+        <div id="who" class="small muted"></div>
+    </header>
+    <nav class="tabs" id="nav">
+        <a href="#setup" data-s="setup">Setup</a>
+        <a href="#topics" data-s="topics">My topics</a>
+        <a href="#decisions" data-s="decisions">Decisions <span class="count" id="count-decisions" hidden></span></a>
+        <a href="#run" data-s="run">Runs</a>
+        <a href="#template" data-s="template">Email template</a>
+        <a href="#changes" data-s="changes">What changed <span class="count" id="count-changes" hidden></span></a>
+    </nav>
+    <div id="global-error" class="error" hidden></div>
+
+    <!-- SETUP -->
+    <section id="s-setup">
+        <div class="card" id="client-card" hidden>
+            <h2>1. Google client ID</h2>
+            <p>Paste the OAuth client ID from the team's Google Cloud project (see <code>docs/SETUP.md</code>).
+               It ends in <code>.apps.googleusercontent.com</code>.</p>
+            <div class="row"><input type="text" id="client-id" placeholder="1234-abc.apps.googleusercontent.com"><button id="save-client">Save</button></div>
+            <p class="small muted">Redirect URI for the Google Cloud setup: <code id="redirect-uri"></code></p>
+        </div>
+        <div class="card">
+            <h2>Google account</h2>
+            <p class="muted small">Drafts go into this account's Gmail, and it's how the team sheet knows who you are.</p>
+            <div id="google-state"></div>
+        </div>
+        <div class="card">
+            <h2>Team sheet</h2>
+            <p class="muted small">The shared Google Sheet with every topic's Sender and CC. Paste its link (ask the team for it).</p>
+            <div class="row"><input type="text" id="sheet-input" placeholder="https://docs.google.com/spreadsheets/d/…"><button id="save-sheet">Save</button></div>
+            <div id="sheet-state" class="small" style="margin-top:8px"></div>
+            <details style="margin-top:10px">
+                <summary class="small">Setting this up for the first time? Create the team sheet</summary>
+                <p class="small">Only one person does this, once. It creates the sheet in your Google Drive with every program tab and topic, then you share it with the team as editors.</p>
+                <button id="create-sheet">Create team sheet</button>
+            </details>
+        </div>
+        <div class="card">
+            <h2>Metabase and Uplevel</h2>
+            <p class="muted small">The extension uses your logins in this Chrome. Sign in to both in normal tabs.</p>
+            <div class="row"><button id="check-sites">Check both</button><span id="sites-state" class="small"></span></div>
+        </div>
+        <div class="card">
+            <h2>Schedule</h2>
+            <label class="row"><input type="checkbox" id="auto-run"> Create drafts automatically on Mondays 10:00 and Fridays 12:00 (India time)</label>
+            <p class="small muted" id="next-run"></p>
+            <p class="small muted">Chrome needs to be open. If it was closed at that time, the run happens the next time Chrome opens.</p>
+        </div>
+    </section>
+
+    <!-- MY TOPICS -->
+    <section id="s-topics" hidden>
+        <div class="card">
+            <div class="row" style="justify-content:space-between">
+                <div class="row">
+                    <select id="tab-select"></select>
+                    <label class="row small"><input type="checkbox" id="only-mine"> Only topics I'm on</label>
+                </div>
+                <div class="row">
+                    <button id="claim-tab">Make me Sender for this whole tab</button>
+                    <button id="reload-topics" class="link">Reload</button>
+                </div>
+            </div>
+            <p class="small muted" style="margin-top:8px">The <b>All topics</b> row of a section applies to every topic in it. A topic's own Sender replaces the section's, and its own CC adds to the section's. Every change is saved to the team sheet and logged.</p>
+            <div id="topics-table"></div>
+        </div>
+    </section>
+
+    <!-- DECISIONS -->
+    <section id="s-decisions" hidden>
+        <div class="card">
+            <h2>Classes waiting for a tab</h2>
+            <p class="small muted">These classes have a topic that is listed in more than one tab, e.g. "Unsupervised Learning" in both SwitchUp and ML interview prep. Pick where this class belongs. The answer is saved for everyone and used for every future session of the class.</p>
+            <div id="pending"></div>
+        </div>
+        <div class="card">
+            <h2>Decided</h2>
+            <div id="decided"></div>
+        </div>
+    </section>
+
+    <!-- RUNS -->
+    <section id="s-run" hidden>
+        <div class="card">
+            <div class="row" style="justify-content:space-between">
+                <h2 style="margin:0">Runs</h2>
+                <div class="row"><a id="gmail-link" target="_blank" class="small">Open my Gmail drafts</a><button class="primary" id="run-now">Run now</button></div>
+            </div>
+            <div id="run-progress" class="notice small" style="margin-top:10px" hidden></div>
+            <div id="run-summary" style="margin-top:10px"></div>
+        </div>
+    </section>
+
+    <!-- TEMPLATE -->
+    <section id="s-template" hidden>
+        <div class="card">
+            <h2>Team template</h2>
+            <p class="small muted">Everyone uses this unless they turn on their own version below. To change it for the team, edit <b>subject</b> and <b>body</b> in the team sheet's Settings tab.</p>
+            <pre id="team-template" class="small" style="white-space:pre-wrap;background:#f6f7f9;padding:10px;border-radius:8px"></pre>
+        </div>
+        <div class="card stack">
+            <h2>My version</h2>
+            <label class="row"><input type="checkbox" id="use-own"> Use my own version</label>
+            <div><div class="small muted">Subject</div><input type="text" id="own-subject" style="width:100%"></div>
+            <div><div class="small muted">Body</div><textarea id="own-body"></textarea></div>
+            <div><div class="small muted">Sign-off name, used for {sender_name} (empty = your Google name)</div><input type="text" id="sender-name"></div>
+            <p class="small muted">Placeholders: {first_name} {full_name} {class_name} {class_date} {topic} {low_areas} {sender_name}</p>
+            <div class="row"><button class="primary" id="save-template">Save</button><button id="copy-team">Start from the team version</button><span id="template-state" class="small"></span></div>
+            <h3>Preview</h3>
+            <pre id="preview" class="small" style="white-space:pre-wrap;background:#f6f7f9;padding:10px;border-radius:8px"></pre>
+        </div>
+    </section>
+
+    <!-- CHANGES -->
+    <section id="s-changes" hidden>
+        <div class="card">
+            <div class="row" style="justify-content:space-between"><h2 style="margin:0">Your topics: what changed</h2><button id="ack-changes">Got it</button></div>
+            <div id="my-diff" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+            <h2>Recent edits by others</h2>
+            <div id="recent"></div>
+        </div>
+        <div class="card">
+            <h2>Problems in the team sheet</h2>
+            <div id="problems"></div>
+        </div>
+        <div class="card">
+            <h2>Topics not in any tab</h2>
+            <p class="small muted">Add each one to the right tab in the sheet (copy the name exactly), then delete its row from the Unplaced topics tab.</p>
+            <div id="unplaced"></div>
+        </div>
+    </section>
+</div>
+<script type="module" src="dashboard.js"></script>
+</body>
+</html>

@@ -105,6 +105,27 @@ test('route: decision naming a tab without the topic asks again and reports it',
     assert.match(r.problem, /DSA/);
 });
 
+test('route: topic in two tabs with the same Sender needs no decision; CCs combine', () => {
+    const idx = buildTopicIndex([
+        parseProgramTab('Agentic - Low-code', [H, ['Core', 'Agent Memory', 'same@ik.com', 'em@ik.com', '']]),
+        parseProgramTab('Agentic - No-code', [H, ['Core', 'Agent Memory', 'Same@ik.com', 'pm@ik.com', '']]),
+    ]);
+    const r = route({ topic: 'Agent Memory', className: 'X' }, idx, new Map());
+    assert.equal(r.kind, 'routed');
+    assert.equal(r.entry.sender, 'same@ik.com');
+    assert.deepEqual(r.entry.cc, ['em@ik.com', 'pm@ik.com']);
+});
+
+test('route: topic in two tabs where nobody is Sender is reported as no Sender, not asked', () => {
+    const idx = buildTopicIndex([
+        parseProgramTab('A', [H, ['S', 'Shared', '', '', '']]),
+        parseProgramTab('B', [H, ['S', 'Shared', '', '', '']]),
+    ]);
+    const r = route({ topic: 'Shared', className: 'X' }, idx, new Map());
+    assert.equal(r.kind, 'routed');
+    assert.equal(r.entry.sender, '');
+});
+
 test('route: unknown topic is unplaced', () => {
     assert.equal(route({ topic: 'Nope', className: 'X' }, index(), new Map()).kind, 'unplaced');
 });

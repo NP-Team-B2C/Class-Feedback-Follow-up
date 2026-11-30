@@ -1,0 +1,615 @@
+{
+  "generated": "2026-11-30",
+  "source": "owners.csv (180 days) + KYPs",
+  "tabs": [
+    {
+      "name": "DSA",
+      "sections": [
+        {
+          "name": "US",
+          "topics": [
+            "AI-Powered Interview Prep with Claude",
+            "Sorting Algorithms",
+            "Recursion & Backtracking",
+            "Trees and its Variants",
+            "Graphs and its Variants",
+            "Dynamic Programming"
+          ]
+        },
+        {
+          "name": "India",
+          "topics": []
+        }
+      ]
+    },
+    {
+      "name": "System Design",
+      "sections": [
+        {
+          "name": "US",
+          "topics": [
+            "Scalable Systems"
+          ]
+        },
+        {
+          "name": "India",
+          "topics": [
+            "Systems Design"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Careers",
+      "sections": [
+        {
+          "name": "US",
+          "topics": [
+            "Behavioral Interviews",
+            "Offer Negotiation and Strategy",
+            "Resume, LinkedIn, & Secure Your Interviews",
+            "Behavioral Interviews - ML AI",
+            "Offer Negotiation and Strategy - ML AI",
+            "Resume, LinkedIn, & Secure Your Interviews - ML AI"
+          ]
+        },
+        {
+          "name": "India",
+          "topics": []
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - Backend",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "API Design",
+            "Cloud Native Design",
+            "Concurrency",
+            "Database Design",
+            "Object Modeling"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - Fullstack",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "API Design and Implementation",
+            "Cloud Infrastructure",
+            "Databases",
+            "JavaScript and Web Development",
+            "UI System Design"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - Frontend",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "Frontend System Design",
+            "Javascript Language and Libraries",
+            "Patterns, Tools, and Techniques",
+            "UI & DOM"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - Data Engineering",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "Data Modeling",
+            "Data Platforms",
+            "ETL System Design",
+            "SQL Programming"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - Data Science",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "SQL Programming",
+            "Probability, CLT, and Distributions",
+            "Hypothesis Testing, A/B Testing, Causal Impact, and Performance Metrics",
+            "Regression, MLE, EM and MAP",
+            "Introduction to ML and Supervised ML",
+            "DL and Time Series Analysis"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - Data Analytics",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "Python for Analysts 1",
+            "Python for Analysts 2",
+            "SQL Programming",
+            "Basics of Probability, Conditional Probability, Distributions",
+            "Business Analytics (Statistics)",
+            "Advanced Business Analytics",
+            "Data Pipeline",
+            "Data Platform and Architecture",
+            "Data Visualization and Storytelling",
+            "Understanding Business Needs and Business Decision making",
+            "Case Study"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - ML",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "Supervised Learning I",
+            "Supervised Learning II",
+            "Unsupervised Learning",
+            "Deep Learning I",
+            "Deep Learning II"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - Cloud",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "Cloud as a Platform",
+            "Cloud Computing & AWS Services",
+            "Linux and Networking",
+            "Cloud Security and Best Practices"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - SRE",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "Linux and Networking",
+            "Cloud Computing & AWS Services",
+            "Container-Orchestration System",
+            "Monitoring, Analyzing, and Troubleshooting Systems",
+            "SRE System Design"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - Security",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "Application Security",
+            "Applied Cryptography and Information Security",
+            "Cloud Security",
+            "Incident Response & Management",
+            "Network Security",
+            "Python Scripting for Security",
+            "Security Themed Coding and Code Review"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - Embedded",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "Designing and Developing Embedded Systems",
+            "Embedded OS",
+            "Microcontroller Units",
+            "Programming for Embedded Devices"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - Test Engineering",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "API Testing",
+            "Quality Engineering Foundations"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - PM",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "Product Sense",
+            "Product Execution",
+            "Product Execution and Strategy",
+            "Product Analytics",
+            "Product Market Fit",
+            "User Acquisition and Activation",
+            "User Retention and Engagement",
+            "Revenue & Monetization Strategies",
+            "Behavioral for Product Manager"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - TPM",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "Program Planning",
+            "Program Execution",
+            "Program Monitoring & Reporting",
+            "TPM Behavioral"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IP Domain - EM",
+      "sections": [
+        {
+          "name": "Domain",
+          "topics": [
+            "Engineering Management"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Agentic - Pro-code",
+      "sections": [
+        {
+          "name": "Core modules",
+          "topics": [
+            "Agentic AI Foundations and Reflex Agents",
+            "RAG Powered Knowledge Agents",
+            "Multi Agent System",
+            "Multi-Agent Systems & Graph Engineering",
+            "Conversational & Multimodal Agent - SWE",
+            "Agent Communication Protocols - SWE",
+            "Hybrid Search and Retreival",
+            "Safe, Evaluated and Cost Optimized Agents",
+            "Fine-Tuning & Domain Adaptation - SWE",
+            "Fine-Tuning & Domain Adaptation"
+          ]
+        },
+        {
+          "name": "Capstone",
+          "topics": [
+            "Capstone Enterprise Multi-Agent System - 1",
+            "Capstone Enterprise Multi-Agent System - 2"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Agentic - Low-code",
+      "sections": [
+        {
+          "name": "Core modules",
+          "topics": [
+            "Agentic Fundamentals (Reflex → Reasoning)",
+            "RAG Knowledge Agents",
+            "Multi-Agent Orchestration",
+            "Conversational & Multimodal Agents",
+            "Specialized Domain Agents",
+            "Evaluating and Optimizing Agents",
+            "Technical Fine-Tuning & Integration"
+          ]
+        },
+        {
+          "name": "Capstone",
+          "topics": [
+            "Capstone Project EM - 1"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Agentic - No-code",
+      "sections": [
+        {
+          "name": "Core modules",
+          "topics": [
+            "Agentic Fundamentals (Reflex → Reasoning)",
+            "RAG Knowledge Agents",
+            "Multi-Agent Orchestration",
+            "Conversational & Multimodal Agents",
+            "AI Product Architecture",
+            "Evaluating and Optimizing Agents",
+            "Personalization & Fine-Tuning of Agents",
+            "Specialized Domain Agents",
+            "Technical Fine-Tuning & Integration",
+            "Evaluation & Optimizing AI Agents",
+            "Agentic AI Workshop"
+          ]
+        },
+        {
+          "name": "Capstone",
+          "topics": [
+            "Capstone Project Week 1",
+            "Capstone Project Week 2",
+            "PM : Capstone Project 2",
+            "TPM : Capstone Project - 2"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Agentic Interview Prep",
+      "sections": [
+        {
+          "name": "SWE & EM (shared)",
+          "topics": [
+            "Agentic Research Systems: Planning, Tools & Guardrails",
+            "Agentic Text-to-SQL: Reliable Data Reasoning Systems",
+            "Multi-Agent Systems: Coordination & Shared Intelligence",
+            "Self-Improving Agents: Evaluation & Verification Loops"
+          ]
+        },
+        {
+          "name": "PM & TPM",
+          "topics": [
+            "AI Product Sense & Solution Fit",
+            "Agentic System Design",
+            "Evaluation, Safety & Governance in AI",
+            "Scaling & Shipping AI Systems"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "India - Transformative GenAI",
+      "sections": [
+        {
+          "name": "SWE (Pro-code)",
+          "topics": [
+            "Python for Gen AI",
+            "Safe, Evaluated & Cost-Optimized Agents",
+            "Multi-Agent Systems",
+            "Build Your Advanced Agent",
+            "Conversational Audio Bot Project",
+            "Designing Robust and Scalable AI Systems for Modern Applications"
+          ]
+        },
+        {
+          "name": "Tech Professionals (Low/No-code)",
+          "topics": [
+            "LLM Architecture & Pre-training LLMs",
+            "Building Applications with LLMs & Agents - Lite",
+            "Build Your Advanced Agents - Low Code",
+            "Automated Data Insight Generator",
+            "Evaluating AI Agents and Optimizing their Performance",
+            "Evaluation & Optimizing AI Agents: Performance & Cost Efficiency",
+            "Capstone Project"
+          ]
+        },
+        {
+          "name": "EM",
+          "topics": [
+            "Week 1 Agentic Fundamentals (Reflex → Reasoning)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FDE",
+      "sections": [
+        {
+          "name": "FDE core",
+          "topics": [
+            "FDE - Customer Delivery & Scoping",
+            "FDE - SoW, Pricing & Solution Architecture",
+            "FDE - Building Production Agent + Platform Engineering",
+            "FDE - API, MCP Server and RBAC",
+            "FDE - Evals, Observability, Platform Reliability and Handover",
+            "FDE - Claude Workshop",
+            "FDE - Project Outline Session"
+          ]
+        },
+        {
+          "name": "AI engineering (shared with Agentic Pro-code)",
+          "topics": [
+            "Agentic AI Foundations and Reflex Agents",
+            "RAG Powered Knowledge Agents",
+            "Multi Agent System",
+            "Conversational & Multimodal Agent - SWE",
+            "Agent Communication Protocols - SWE",
+            "Hybrid Search and Retreival",
+            "Safe, Evaluated and Cost Optimized Agents",
+            "Fine-Tuning & Domain Adaptation - SWE",
+            "Capstone Enterprise Multi-Agent System - 1",
+            "Capstone Enterprise Multi-Agent System - 2"
+          ]
+        },
+        {
+          "name": "FDE India (shared with India agentic classes)",
+          "topics": [
+            "Safe, Evaluated & Cost-Optimized Agents",
+            "Fine-Tuning & Domain Adaptation",
+            "Conversational & Multimodal Agents"
+          ]
+        },
+        {
+          "name": "Interview prep",
+          "topics": [
+            "FDE - Behavioral and Procurement - Security Interviews",
+            "Agentic Research Systems: Planning, Tools & Guardrails",
+            "Agentic Text-to-SQL: Reliable Data Reasoning Systems",
+            "Multi-Agent Systems: Coordination & Shared Intelligence",
+            "Self-Improving Agents: Evaluation & Verification Loops"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SwitchUp",
+      "sections": [
+        {
+          "name": "Flagship ML",
+          "topics": [
+            "Introduction to Machine Learning",
+            "Build your first ML Model",
+            "Data Analysis",
+            "Tree Based Models",
+            "Ensemble Methods",
+            "Model Evaluation & Interpretation",
+            "Unsupervised Learning",
+            "Model Optimisation Techniques",
+            "Case Study - I",
+            "Neural Networks Basics",
+            "ML Architectures",
+            "Transformer Based Models",
+            "Build a conversational chatbot",
+            "Case Study - II",
+            "Multi-Agent Systems",
+            "Agentic Deployment",
+            "Fundamentals of Generative AI + Prompt Engineering",
+            "Deep Dive into LLMs",
+            "GenAI in Action",
+            "App Building with ML and GenAI - I",
+            "App Building with ML and GenAI - II",
+            "Workshop - 1",
+            "Workshop - 2",
+            "Workshop - 3",
+            "Workshop - 4",
+            "Workshop - 5"
+          ]
+        },
+        {
+          "name": "Advanced ML",
+          "topics": [
+            "Probability Essentials",
+            "Probability Distributions",
+            "Probability Distributions 1",
+            "Probability Distributions 2",
+            "Essentials of Statistics",
+            "Calculus Primer",
+            "EDA & Feature Engineering",
+            "Regression Algorithms",
+            "Classification Algorithms",
+            "Bagging & Boosting Techniques",
+            "Model Evaluation, Tuning & Selection",
+            "Unsupervised Machine Learning - 1",
+            "Unsupervised Machine Learning - 2",
+            "ML Mini Projects",
+            "Intro to Neural Networks",
+            "Deep Learning Mini Project",
+            "Computer Vision - 1",
+            "Computer Vision - 2",
+            "Computer Vision - 3",
+            "Natural Language Processing - 1",
+            "Natural Language Processing - 2",
+            "Natural Language Processing - 3",
+            "Modern ML Architectures",
+            "Generative AI 1",
+            "Building Applications with LLMs & Agents - Advanced",
+            "Build Your Advanced Agent",
+            "Evaluation & Optimizing AI Agents",
+            "Conversational Audio Bot Project",
+            "Agentic AI Workshop",
+            "MLOPs - Data Management",
+            "MLOPs - Model Training 1",
+            "MLOps - Model Deployment and Inference 1",
+            "MLOps - Monitoring & Continuous Training"
+          ]
+        },
+        {
+          "name": "AI Data Science",
+          "topics": [
+            "Statistics 1",
+            "Statistics 2",
+            "SQL for Data Analysis 1",
+            "SQL for Data Analysis 2",
+            "Database Modelling",
+            "Mini Project - SQL & Data Modelling",
+            "Time Series Forecasting - 1",
+            "Time Series Forecasting - 2",
+            "Data Storytelling & Advanced Visualizations",
+            "Big Data Analysis 2"
+          ]
+        },
+        {
+          "name": "Shared",
+          "topics": [
+            "Python Fundamentals - 1",
+            "Python Fundamentals - 2",
+            "Python Fundamentals - 3",
+            "Python for Machine Learning",
+            "Fundamentals of Agentic AI",
+            "LLM Ops & AI System Design",
+            "Capstone Project"
+          ]
+        }
+      ]
+    }
+  ],
+  "unplaced": [
+    {
+      "topic": "Welcome to Interview Kickstart",
+      "reason": "Orientation session attended by almost every US and India program (interview prep, agentic, ML, FDE); no single owning tab."
+    },
+    {
+      "topic": "India Program Orientation",
+      "reason": "Orientation for many India programs (Transformative GenAI tracks, India DSA/Masterclass, FDE India, PwC); no single owning tab."
+    },
+    {
+      "topic": "Training Session",
+      "reason": "Generic event topic (Events (US), Masterclass (US), Advanced Generative AI); not a curriculum class of any tab."
+    },
+    {
+      "topic": "Immigration Event",
+      "reason": "One-off event (Events (US) / Backend Engineering Program); no matching tab."
+    },
+    {
+      "topic": "Essentials of Probability",
+      "reason": "No class sessions or KYP module with this name found; probably a SwitchUp probability module (AI Data Science or Advanced ML), unconfirmed."
+    },
+    {
+      "topic": "Build your first Agentic Bot",
+      "reason": "Only the PwC x IK Agentic AI Accelerator (B2B) cohorts had these classes; there is no tab for that program."
+    },
+    {
+      "topic": "Deploy your Agentic Applications",
+      "reason": "Only the PwC x IK Agentic AI Accelerator (B2B) cohorts had these classes; there is no tab for that program."
+    },
+    {
+      "topic": "Monitoring, Evaluation & Guardrails",
+      "reason": "Only the PwC x IK Agentic AI Accelerator (B2B) cohorts had these classes; there is no tab for that program."
+    },
+    {
+      "topic": "Using MCP to augment capbilities of Agents",
+      "reason": "Only the PwC x IK Agentic AI Accelerator (B2B) cohorts had these classes; there is no tab for that program."
+    }
+  ]
+}

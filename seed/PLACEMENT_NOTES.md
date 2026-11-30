@@ -1,0 +1,65 @@
+# Placement notes for topics.json
+
+Generated 2026-11-30 from the 222 topics in `owners.csv`. 213 topics are placed in 25 tabs and 9 are unplaced. 33 topics appear in more than one tab.
+
+## Sources
+
+- **Metabase (Uplevel DB) worked.** I ran aggregate queries only: the live-class sessions of the last ~185 days, linked to topic, cohort and program through the multi-cohort table. No learner data was read. I did not run question 600 itself, because it returns learner names and emails.
+- **Confluence KYPs (space CUR):**
+  - Applied Agentic AI for Software Engineers: current (3419897890) and archived (3283910665).
+  - Applied Agentic AI for Engineering Managers (3289710597) and for PMs (3292463105).
+  - FDE Course (3173679106), Fast-track FDE (3462397966) and FDE Accelerator US (3366715432).
+  - Advanced ML (3283156997), v2 AI Data Science Program (3156574229) and Data Science Interview Prep (3288334456).
+  - Transformative GenAI: SWE Pro Code (3147923489) and India EM (3559391405).
+- The SWE agentic topic names in owners.csv match the **archived** SWE KYP. The one exception is "Multi-Agent Systems & Graph Engineering", which is week 5 of the current KYP.
+
+## US and India use the same topic names (check this first)
+
+- India runs its own sessions, but under the same names as the US, for these topics:
+  - DSA: Sorting Algorithms, Recursion & Backtracking, Trees and its Variants, Graphs and its Variants, Dynamic Programming.
+  - System design: Scalable Systems.
+  - Careers: Behavioral Interviews, Offer Negotiation and Strategy, Resume, LinkedIn, & Secure Your Interviews.
+  - PM, TPM and EM domain classes.
+- A topic can appear only once per tab, so these names sit in the **US** section. The DSA and Careers **India** sections are empty. To send India learners to an India owner, the extension needs the cohort or program as well as the topic.
+- The India Transformative GenAI tracks reuse many US agentic names, for example Agentic Fundamentals (Reflex → Reasoning), RAG Knowledge Agents, Multi-Agent Orchestration, RAG Powered Knowledge Agents, Fine-Tuning & Domain Adaptation and the agentic interview-prep topics. Following your rule, these stay in the US agentic tabs. The "India - Transformative GenAI" tab holds only names that India alone uses (plus the shared ones listed below).
+
+## Topics in more than one tab, and why
+
+- **Agentic Pro-code + FDE** (FDE cohorts attend the SWE sessions; FDE Program India attends the India SWE sessions):
+  - Agentic AI Foundations and Reflex Agents
+  - RAG Powered Knowledge Agents
+  - Multi Agent System
+  - Conversational & Multimodal Agent - SWE
+  - Agent Communication Protocols - SWE
+  - Hybrid Search and Retreival
+  - Safe, Evaluated and Cost Optimized Agents
+  - Fine-Tuning & Domain Adaptation - SWE
+  - Fine-Tuning & Domain Adaptation
+  - Capstone Enterprise Multi-Agent System - 1 and - 2
+- **Agentic Interview Prep + FDE:** the four SWE/EM interview-prep cases. FDE LevelUp cohorts attend them.
+- **Agentic Low-code + No-code:** Agentic Fundamentals (Reflex → Reasoning), RAG Knowledge Agents, Multi-Agent Orchestration, Conversational & Multimodal Agents, Specialized Domain Agents, Evaluating and Optimizing Agents, Technical Fine-Tuning & Integration. Each has EM-only sessions, PM/TPM-only sessions and joint sessions. Conversational & Multimodal Agents is also in **FDE**, because FDE India attends it.
+- **India Transformative + FDE:** Safe, Evaluated & Cost-Optimized Agents (FDE India attends).
+- **India Transformative + SwitchUp:** Multi-Agent Systems (Flagship ML), Build Your Advanced Agent and Conversational Audio Bot Project (Advanced ML), Capstone Project (generic name, also used by FDE India and PwC).
+- **No-code + SwitchUp:** Agentic AI Workshop and Evaluation & Optimizing AI Agents. PM/TPM cohorts have sessions, and both are Advanced ML / AI Data Science modules.
+- **IP Domain - ML + SwitchUp:** Unsupervised Learning (the known clash).
+- **IP Domain - Cloud + SRE:** Cloud Computing & AWS Services, Linux and Networking. The sessions are shared by the Cloud SA and SRE interview-prep programs.
+- **IP Domain - Data Engineering + Data Science + Data Analytics:** SQL Programming. It is in all three interview-prep curricula, and Data Science has its own sessions.
+
+## Low-confidence placements (please check)
+
+- **AI-Powered Interview Prep with Claude → DSA (US).** It is the week-1 class before the DSA block in every interview-prep program. It could belong in Careers instead.
+- **Systems Design → System Design (India).** Mostly the India Management and PM programs; 2 of its sessions are US PM/TPM interview prep. Question 600's rule treats it as Domain, so it could belong in IP Domain - PM or TPM instead.
+- **Specialized Domain Agents, Technical Fine-Tuning & Integration, Agentic AI Workshop, Evaluation & Optimizing AI Agents in No-code.** None of these is in the PM KYP. They are placed on session data only.
+- **DL and Time Series Analysis (Data Science IP) and MLOps - Monitoring & Continuous Training (Advanced ML).** Each matches a KYP module exactly, but I found no session rows for them.
+- **SwitchUp "AI Data Science" section.** I added this section, which your tab list did not include, for the AI Data Science SwitchUp topics. Most topics in "Advanced ML" are also attended by AI Data Science SwitchUp cohorts.
+- **Listed in one tab only, though other cohorts also attend some sessions:**
+  - Python Fundamentals 1–3: SwitchUp "Shared" only. SWE, FDE and PM/TPM cohorts are attached to the same sessions.
+  - Capstone Project EM - 1: Low-code only. PM/TPM cohorts are on about half of its sessions.
+  - Javascript Language and Libraries: Frontend only. Pathway Fullstack cohorts are attached to some sessions.
+  - Cloud Security: Security only. One session also has an AWS Cloud SA cohort.
+- **Unplaced (9):**
+  - Welcome to Interview Kickstart and India Program Orientation: orientation sessions for many programs.
+  - Training Session and Immigration Event: events, not curriculum classes.
+  - Essentials of Probability: no data found.
+  - Four PwC x IK Agentic AI Accelerator topics: that program has no tab.
+- **EdgeUP** has no tab. Its cohorts appear on some ML and agentic sessions, and those topics are placed by their main program.
