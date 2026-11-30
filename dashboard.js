@@ -4,7 +4,7 @@ import { createSites } from './lib/sites.js';
 import { SheetStore } from './lib/sheet.js';
 import { normKey, isEmail, splitEmails, istTime, prettyDate } from './lib/text.js';
 import { checkTemplate, fillTemplate } from './lib/template.js';
-import { myRoles, diffRoles } from './lib/roles.js';
+import { myRoles, diffRoles, absorbOwnChange } from './lib/roles.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -141,11 +141,13 @@ async function afterAccountOrSheetChange() {
 
 // ---------- data ----------
 
+const snap = (roles) => ({ email: state.me.email, sheetId: state.sheetId, roles });
+
 async function reload() {
     state.model = await state.store.load();
     const { snapshot } = await local('snapshot');
-    if (!snapshot || snapshot.email !== state.me.email) {
-        await save({ snapshot: { email: state.me.email, roles: myRoles(state.model.tabs, state.me.email) } });
+    if (!snapshot || snapshot.email !== state.me.email || snapshot.sheetId !== state.sheetId) {
+        await save({ snapshot: snap(myRoles(state.model.tabs, state.me.email)) });
     }
 }
 
@@ -191,7 +193,7 @@ function renderTopics() {
             html += `<tr data-row="${d.row}" data-section="${esc(s)}" data-topic="${esc(ALL_TOPICS)}">
                 <td><b>All topics</b> <span class="small muted">(section default)</span></td>
                 <td>${who(d.sender, d.sender === me)}</td><td>${ccList(d.cc)}</td>
-                <td>${actions(d.sender === me, d.cc.includes(me))}</td></tr>`;
+                <td>${actions(d.sender === me, d.sender === me, d.cc.includes(me))}</td></tr>`;
         }
         for (const e of entries) {
             const senderCell = e.senderInherited
@@ -199,17 +201,18 @@ function renderTopics() {
                 : who(e.sender, e.sender === me);
             html += `<tr data-row="${e.row}" data-section="${esc(s)}" data-topic="${esc(e.topic)}">
                 <td>${esc(e.topic)}</td><td>${senderCell}</td><td>${ccList(e.cc)}</td>
-                <td>${actions(e.ownSender === me, e.ownCc.includes(me))}</td></tr>`;
+                <td>${actions(e.ownSender === me, e.sender === me, e.ownCc.includes(me))}</td></tr>`;
         }
     }
     box.innerHTML = `${html}</tbody></table>`;
 }
 
-function actions(isSender, isCc) {
+/** ownSender: I'm in this row's own Sender cell; effectiveSender: I'm the Sender either way. */
+function actions(ownSender, effectiveSender, ownCc) {
     return [
-        isSender ? '' : '<button class="link" data-act="sender">Me as Sender</button>',
-        isCc ? '' : '<button class="link" data-act="cc">Add me to CC</button>',
-        isSender || isCc ? '<button class="link" data-act="remove">Remove me</button>' : '',
+        effectiveSender ? '' : '<button class="link" data-act="sender">Me as Sender</button>',
+        ownCc ? '' : '<button class="link" data-act="cc">Add me to CC</button>',
+        ownSender || ownCc ? '<button class="link" data-act="remove">Remove me</button>' : '',
         '<button class="link" data-act="edit">Edit</button>',
     ].join('');
 }
@@ -230,12 +233,22 @@ async function setCell(cells, field, value) {
     await state.store.setTopicCell({ tab: state.tab, row: cells.row, section: cells.section, topic: cells.topic, field, value });
 }
 
+/** Reload after my own edits, without listing them under "What changed for you". */
+async function reloadAfterMyEdit(rolesBefore) {
+    await reload();
+    const { snapshot } = await local('snapshot');
+    const after = myRoles(state.model.tabs, state.me.email);
+    await save({ snapshot: snap(absorbOwnChange(snapshot && snapshot.roles, rolesBefore, after)) });
+    renderAll();
+}
+
 $('topics-table').addEventListener('click', (ev) => {
     const btn = ev.target.closest('button[data-act]');
     if (!btn) return;
     const tr = btn.closest('tr');
     guard(async () => {
         const me = state.me.email;
+        const rolesBefore = myRoles(state.model.tabs, me);
         const c = rowCells(tr);
         const act = btn.dataset.act;
         if (act === 'sender') {
@@ -258,8 +271,7 @@ $('topics-table').addEventListener('click', (ev) => {
             const newCc = splitEmails(cc).map((x) => x.toLowerCase()).join(', ');
             if (newCc !== c.cc.join(', ')) await setCell(c, 'cc', newCc);
         }
-        await reload();
-        renderAll();
+        await reloadAfterMyEdit(rolesBefore);
     });
 });
 
@@ -275,11 +287,11 @@ $('claim-tab').addEventListener('click', () => guard(async () => {
         ? `Make yourself the Sender on every section of "${state.tab}" that has no Sender yet? (${taken.length} section(s) already have someone else and will be left as they are.)`
         : `Make yourself the Sender for every section of "${state.tab}"?`;
     if (!confirm(msg)) return;
+    const rolesBefore = myRoles(state.model.tabs, me);
     for (const [section, d] of t.defaults.entries()) {
         if (!d.sender) await setCell({ row: d.row, section, topic: ALL_TOPICS }, 'sender', me);
     }
-    await reload();
-    renderAll();
+    await reloadAfterMyEdit(rolesBefore);
 }));
 
 // ---------- decisions ----------
@@ -474,12 +486,12 @@ async function renderChanges() {
     const probs = state.model.problems;
     $('problems').innerHTML = probs.length ? list(probs, (p) => `<b>${esc(p.tab)}</b>${p.row ? ` row ${p.row}` : ''}: ${esc(p.message)}`) : '<p class="muted">None.</p>';
     const un = state.model.unplaced.list;
-    $('unplaced').innerHTML = un.length ? `<table><thead><tr><th>Topic</th><th>Example class</th><th>Cohorts</th></tr></thead><tbody>${un.map((u) => `<tr><td>${esc(u.topic)}</td><td class="small">${esc(u.exampleClass)}</td><td class="small">${esc(u.cohorts)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">None.</p>';
+    $('unplaced').innerHTML = un.length ? `<table><thead><tr><th>Topic</th><th>Example class</th><th>Cohorts</th><th>Note</th></tr></thead><tbody>${un.map((u) => `<tr><td>${esc(u.topic)}</td><td class="small">${esc(u.exampleClass)}</td><td class="small">${esc(u.cohorts)}</td><td class="small muted">${esc(u.note)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">None.</p>';
 }
 
 $('ack-changes').addEventListener('click', async () => {
     if (!ready() || !state.model) return;
-    await save({ snapshot: { email: state.me.email, roles: myRoles(state.model.tabs, state.me.email) } });
+    await save({ snapshot: snap(myRoles(state.model.tabs, state.me.email)) });
     renderChanges();
 });
 

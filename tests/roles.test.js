@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseProgramTab } from '../lib/sheet-model.js';
-import { myRoles, diffRoles } from '../lib/roles.js';
+import { myRoles, diffRoles, absorbOwnChange } from '../lib/roles.js';
 import { HEADERS } from '../lib/config.js';
 
 const tab = (rows) => parseProgramTab('DSA', [HEADERS.program, ...rows]);
@@ -28,4 +28,15 @@ test('diffRoles lists added, removed and changed roles', () => {
         { tab: 'DSA', topic: 'Trees', from: '', to: 'Sender' },
     ]);
     assert.deepEqual(diffRoles(after, after), []);
+});
+
+test('absorbOwnChange takes in my own edit but keeps others\' changes visible', () => {
+    const R = (role) => (topic) => ({ tab: 'DSA', topic, role });
+    const snapshot = { 'DSA|Graphs': R('Sender')('Graphs') };
+    // Someone else removed me from Graphs (not yet seen); then I made myself Sender of Trees
+    const before = {};
+    const after = { 'DSA|Trees': R('Sender')('Trees') };
+    const next = absorbOwnChange(snapshot, before, after);
+    assert.deepEqual(next, { 'DSA|Graphs': R('Sender')('Graphs'), 'DSA|Trees': R('Sender')('Trees') });
+    assert.deepEqual(diffRoles(next, after), [{ tab: 'DSA', topic: 'Graphs', from: 'Sender', to: '' }]);
 });

@@ -1,0 +1,112 @@
+# Setup
+
+There are three parts. Parts A and B are done **once for the whole team**. Part C is done by
+**each person**.
+
+| Part | Who | Time |
+|---|---|---|
+| A. Google Cloud: let the extension use Gmail and Sheets | One person with an interviewkickstart.com Google account | about 15 min |
+| B. Create the team sheet | One person (after A) | about 5 min |
+| C. Install and connect | Everyone | about 5 min each |
+
+The extension's ID is fixed: **`cmpembfhccgcghbjjgejpjdnbefiliid`**. It's the same on
+every computer, which is why one Google Cloud setup works for everyone.
+
+---
+
+## A. Google Cloud (once)
+
+This doesn't send anything or give anyone access to anyone else's email. It registers the
+extension with Google, so that each person can approve it for **their own** Gmail.
+
+1. Open <https://console.cloud.google.com/>, signed in with your **interviewkickstart.com** account.
+2. Create a project: project picker (top left) → **New project** → name it
+   `Low-rating outreach` → Create, then select it.
+   - If you're not allowed to create projects, ask IT. They can create one and add you to it.
+3. **Turn on the two APIs.** Go to **APIs & Services → Library**, search for **Gmail API**
+   and click **Enable**, then do the same for **Google Sheets API**.
+4. **Consent screen.** Go to **APIs & Services → OAuth consent screen** (it may be called
+   **Google Auth Platform**), then **Get started**.
+   - App name: `Low-rating outreach`. Support email: yours.
+   - Audience: **Internal**. Only people in our Google Workspace can use it, and Google
+     doesn't need to review it.
+   - Contact email: yours → Create.
+5. **Client ID.** Go to **Clients** (or **Credentials → Create credentials → OAuth client ID**).
+   - Application type: **Web application**. Name: `Low-rating outreach extension`.
+   - **Authorized redirect URIs → Add URI:** `https://cmpembfhccgcghbjjgejpjdnbefiliid.chromiumapp.org/`
+   - Create, then copy the **Client ID** (it ends in `.apps.googleusercontent.com`).
+6. Put the Client ID in the extension, so nobody else has to:
+   - open `lib/config.js` and paste it between the quotes of `GOOGLE_CLIENT_ID = ''`;
+   - commit and push it to the GitHub repo.
+   - To try it before pushing, paste it on the extension's Setup page instead (box 1).
+
+**If IT has restricted third-party apps** in the Google Admin console, they may need to mark
+this app as trusted (Admin console → Security → API controls → App access control). Internal
+apps are usually allowed.
+
+---
+
+## B. Create the team sheet (once)
+
+1. Do part C for yourself first (install, then Connect Google).
+2. On the extension's **Setup** page, open **"Setting this up for the first time? Create the team sheet"**
+   and click **Create team sheet**. It appears in your Google Drive with:
+   - every program tab, its topics already filled in (from the KYPs and the last 180 days of classes);
+   - the tabs the extension uses: Class decisions, Drafted, Unplaced topics, Settings, Change log.
+3. Open the sheet → **Share** → add everyone who'll use the extension as an **Editor** (or a
+   team Google Group).
+4. **Turn on the edit log for direct sheet edits:**
+   1. In the sheet: **Extensions → Apps Script**.
+   2. Delete what's there and paste everything from `apps-script/ChangeLog.gs`.
+   3. Click **Save** (the disk icon). There's nothing to authorise.
+   4. From now on, every edit made directly in the sheet is added to the **Change log** tab:
+      who, when, which cell, old value and new value. The extension logs its own edits.
+5. Send the sheet's link to the team.
+6. Look at the **Unplaced topics** tab: those are the topics the setup couldn't place. Add
+   each one to the right tab (copy its name exactly), then delete its row.
+
+---
+
+## C. Install and connect (everyone)
+
+Use your normal Chrome profile, the one where you use Gmail, Metabase and Uplevel.
+
+1. **Get the files.** On the GitHub repo page: **Code → Download ZIP**. Unzip it somewhere
+   permanent, e.g. `Documents\low-rating-outreach`. Chrome runs the extension from this folder,
+   so don't delete it.
+   - If you use git: `git clone` it instead, and `git pull` later to update.
+2. **Install.** Open `chrome://extensions`, turn on **Developer mode** (top right), click
+   **Load unpacked**, and choose the folder that contains `manifest.json`.
+   - If "Load unpacked" is greyed out, your company's Chrome policy blocks it. Ask IT.
+   - Click the puzzle-piece icon and pin **Low-rating outreach**, so its button stays visible.
+3. The **Setup** page opens. Then:
+   1. **Connect Google:** pick your interviewkickstart.com account and allow what it asks.
+      That's creating Gmail drafts, the team sheet, and your name and email.
+   2. **Team sheet:** paste the link you were sent → Save.
+   3. **Metabase and Uplevel:** sign in to both in normal tabs, then click **Check both**.
+   4. **Schedule:** leave it on, so drafts are created on Mondays 10:00 and Fridays 12:00 (India time).
+4. **Claim your topics.** Go to **My topics**, pick a tab, and then either:
+   - **Make me Sender for this whole tab**; or
+   - use **Me as Sender** on a section's *All topics* row (the whole section), or on single topics.
+   - Add co-owners with **Edit** → CC, either for the whole section (All topics row) or for one topic.
+5. **First test.** On the **Runs** page, click **Run now**. Then check your Gmail **Drafts**,
+   and the **Drafted** tab of the sheet.
+
+### Updating to a new version
+
+Download the ZIP again (or `git pull`), replace the folder's contents, then click the reload
+icon on the extension in `chrome://extensions`. Your settings stay.
+
+---
+
+## Troubleshooting
+
+| You see | Do this |
+|---|---|
+| "Not signed in to Metabase/Uplevel in this Chrome" | Open the site in a normal tab of this Chrome profile, sign in, then Run now |
+| "Google needs you to reconnect" | Setup → Connect Google |
+| "No edit access to the team sheet" | Ask the sheet's owner to share it with you as an Editor |
+| "The Google client ID is not set yet" | Part A, step 6 |
+| Google says "redirect_uri_mismatch" | The redirect URI in part A, step 5 must be exactly `https://cmpembfhccgcghbjjgejpjdnbefiliid.chromiumapp.org/` |
+| Classes listed under **Decisions** | Their topic is in more than one tab with different Senders. Pick the tab once and it's remembered for that class |
+| "Low ratings on topics with no Sender" in a run | Someone should claim those topics under My topics |

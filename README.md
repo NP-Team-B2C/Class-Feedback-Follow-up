@@ -1,0 +1,69 @@
+# Low-rating outreach (Chrome extension)
+
+When learners rate a live class low, this extension writes them a personal "what went
+wrong?" email. It creates it as a **draft in your own Gmail**, with your colleagues on that
+topic CC'd. It never sends anything: you review the drafts and send them yourself.
+
+It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google logins.
+- Ratings come from Metabase question 600 (live class Zoom poll answers).
+- Learner names and emails come from Uplevel, the same lookup as the eye icon on a student page.
+- No API keys, Node, Claude or extra browser are needed.
+
+**Setup:** see [docs/SETUP.md](docs/SETUP.md).
+
+## How it decides who emails whom
+
+- **Low rating:** overall average below 4, or any of the five questions rated 3 or lower.
+  Both limits are in the team sheet's Settings tab.
+- **One shared Google Sheet** has a tab per program group: DSA, System Design, Careers,
+  interview prep domains, the agentic tracks, India, FDE, SwitchUp…
+  - Every topic has one **Sender** (whose Gmail gets the drafts) and a **CC** list.
+  - A section's **All topics** row applies to every topic in it. A topic's own Sender
+    replaces it, and its own CC adds to it.
+- **Topic first.** A class goes to the Sender of its topic.
+  - If the topic is in more than one tab with **different** Senders (e.g. "Unsupervised
+    Learning" in SwitchUp and ML interview prep), the extension asks those Senders once
+    which tab that class belongs to, and remembers it for everyone.
+  - If every tab has the same Sender, nothing is asked.
+- **Each learner gets one email per class.** Drafts are recorded in the sheet's **Drafted**
+  tab, as Uplevel student IDs only, and claimed there before drafting. So two people never
+  email the same learner about the same class.
+- **When:** Mondays 10:00 and Fridays 12:00 India time, while Chrome is open. A missed run
+  happens the next time Chrome opens. Each run looks at the last 7 days of classes, up to
+  yesterday, and skips anyone already done.
+
+## Customising
+
+| What | Where |
+|---|---|
+| Your topics, Senders, CC lists | Extension → My topics, or directly in the sheet. Both are logged in the Change log tab |
+| Team email template, limits, lookback days | The sheet's **Settings** tab (`subject`, `body`, `overall_below`, `any_question_at_or_below`, `lookback_days`) |
+| Your own version of the email, your sign-off name | Extension → Email template |
+| Turn automatic runs off | Extension → Setup → Schedule |
+
+Template placeholders: `{first_name}` `{full_name}` `{class_name}` `{class_date}` `{topic}`
+`{low_areas}` `{sender_name}`.
+
+## Privacy
+
+- Learner names and emails are only fetched at run time and used to create the drafts in
+  your Gmail. They're never written to the team sheet or stored by the extension.
+- The sheet holds topics, colleagues' emails, class names and Uplevel student IDs.
+
+## For developers
+
+```
+npm test              # unit and end-to-end run tests (Node 22+, no dependencies)
+node tools/make-key.js    # only if the extension ID ever has to change (then redo the Google redirect URI)
+```
+
+- `lib/`: logic.
+  - `run.js` is the whole run, with its dependencies injected.
+  - `sheet.js` reads and writes the team sheet.
+  - `routing.js`, `claims.js`, `ratings.js` and `schedule.js` are pure functions.
+  - `google.js` handles sign-in, Sheets and Gmail.
+  - `sites.js` calls Metabase and Uplevel with the browser's logins.
+- `background.js`: schedule and runs. `popup.*` and `dashboard.*` are the UI.
+- `seed/topics.json`: the initial topic placement. `seed/PLACEMENT_NOTES.md` says how it was made.
+- `apps-script/ChangeLog.gs`: logs direct sheet edits.
+- `docs/superpowers/`: the design spec and the implementation plan.
