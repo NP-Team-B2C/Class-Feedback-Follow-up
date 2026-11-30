@@ -34,6 +34,8 @@ extension with Google, so that each person can approve it for **their own** Gmai
 5. **Client ID.** Go to **Clients** (or **Credentials → Create credentials → OAuth client ID**).
    - Application type: **Web application**. Name: `Low-rating outreach extension`.
    - **Authorized redirect URIs → Add URI:** `https://cmpembfhccgcghbjjgejpjdnbefiliid.chromiumapp.org/`
+     (Use the **Authorized redirect URIs** box, keeping the `/` at the end. Leave **Authorized
+     JavaScript origins** empty: that box rejects the `/` and isn't needed.)
    - Create, then copy the **Client ID** (it ends in `.apps.googleusercontent.com`).
 6. Put the Client ID in the extension, so nobody else has to:
    - open `lib/config.js` and paste it between the quotes of `GOOGLE_CLIENT_ID = ''`;
@@ -110,6 +112,6 @@ icon on the extension in `chrome://extensions`. Your settings stay.
 | "Google needs you to reconnect" | Setup → Connect Google |
 | "No edit access to the team sheet" | Ask the sheet's owner to share it with you as an Editor |
 | "The Google client ID is not set yet" | Part A, step 6 |
-| Google says "redirect_uri_mismatch" | The redirect URI in part A, step 5 must be exactly `https://cmpembfhccgcghbjjgejpjdnbefiliid.chromiumapp.org/` |
+| Google says "redirect_uri_mismatch" | In part A, step 5, the address must be under **Authorized redirect URIs** (not JavaScript origins), exactly `https://cmpembfhccgcghbjjgejpjdnbefiliid.chromiumapp.org/`. Changes can take a few minutes to apply |
 | Classes listed under **Decisions** | Their topic is in more than one tab with different Senders. Pick the tab once and it's remembered for that class |
 | "Low ratings on topics with no Sender" in a run | Someone should claim those topics under My topics |
