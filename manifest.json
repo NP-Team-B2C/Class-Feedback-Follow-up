@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Low-rating outreach",
+  "short_name": "Low-rating outreach",
+  "version": "0.1.0",
+  "description": "Drafts feedback emails in your Gmail to learners who rated a live class low, for the topics you own.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0pU1QcxB4pA6NIp002K1tdN9tteNOpzy7hp1k4c+9+iJlqVZDb/EKljteYQjVtjx4YXjWoYi4r0kvQQfYviU4WHgzrgPm9u2Ux0G4N9UZUyTqZgkNLvY/WyTKWiaiVzK7kPPdV3DlqhxgLqj1HfDjmkVgMHEwRo4ma12mti9PLNpSR0Xlxrc5N73D+a7XPLIQxtpKiaQ9J5Jf6tVIbxIDMeEXB+AaYYZ8Cjrd7dMTtDbdb41iVTS28ZPTBgODp3NJ5j3so0p9cvUZsPd+uT6hE8vvlnbPtxMF5x6y54sJs6iyqRCI22tpb2T5FH2cV0IXL5gV7uZf4cNOZWaMJljOwIDAQAB",
+  "permissions": [
+    "storage",
+    "alarms",
+    "identity",
+    "notifications",
+    "scripting",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://metabase.interviewkickstart.com/*",
+    "https://uplevel.interviewkickstart.com/*",
+    "https://www.googleapis.com/*",
+    "https://sheets.googleapis.com/*",
+    "https://gmail.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Low-rating outreach",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "options_ui": {
+    "page": "dashboard.html",
+    "open_in_tab": true
+  }
+}
