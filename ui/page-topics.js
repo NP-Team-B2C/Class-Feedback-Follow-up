@@ -1,0 +1,376 @@
+import { ALL_TOPICS } from '../lib/config.js';
+import { normKey, isEmail, splitEmails } from '../lib/text.js';
+import { html, mount, icon, avatar, person, people, nobody, segmented, openLayer, confirmDialog, nameOf, plural } from './kit.js';
+import { needsSetup } from './page-overview.js';
+
+// ---------- Tab groups ----------
+
+export function groupTabs(names) {
+    const groups = [
+        { name: 'Interview prep', items: [] },
+        { name: 'Interview prep · domains', items: [] },
+        { name: 'Agentic AI', items: [] },
+        { name: 'Programs', items: [] },
+    ];
+    for (const n of names) {
+        if (/^(DSA|System Design|Careers)$/i.test(n)) groups[0].items.push({ name: n, label: n });
+        else if (/^IP Domain\s*-\s*/i.test(n)) groups[1].items.push({ name: n, label: n.replace(/^IP Domain\s*-\s*/i, '') });
+        else if (/^Agentic/i.test(n)) groups[2].items.push({ name: n, label: n.replace(/^Agentic\s*-?\s*/i, '') || n });
+        else groups[3].items.push({ name: n, label: n });
+    }
+    return groups.filter((g) => g.items.length);
+}
+
+const isMine = (e, me) => e.sender === me || e.cc.includes(me);
+const FILTERS = { all: () => true, mine: isMine, open: (e) => !e.sender };
+
+/** Everything the actions need to know about a row (a topic or a section's "All topics" row). */
+function target(ctx, tab, row) {
+    const t = ctx.state.model.tabs.find((x) => x.name === tab);
+    if (!t) throw new Error(`Tab "${tab}" is no longer in the sheet. Refresh and try again.`);
+    const r = Number(row);
+    for (const [section, d] of t.defaults) {
+        if (d.row === r) return { tab, row: r, section, topic: ALL_TOPICS, isSection: true, ownSender: d.sender, ownCc: d.cc, sender: d.sender, cc: d.cc, def: null };
+    }
+    const e = t.entries.find((x) => x.row === r);
+    if (!e) throw new Error('That row moved in the sheet. Refresh and try again.');
+    return { tab, row: r, section: e.section, topic: e.topic, isSection: false, ownSender: e.ownSender, ownCc: e.ownCc, sender: e.sender, cc: e.cc, def: t.defaults.get(e.section) || null };
+}
+const cell = (t, field, value) => ({ tab: t.tab, row: t.row, section: t.section, topic: t.topic, field, value });
+const label = (t) => (t.isSection ? `all topics in ${t.section}` : t.topic);
+
+// ---------- Rendering ----------
+
+function topicRow(e, me, showWhere) {
+    const isSender = e.sender === me;
+    return html`<div class="topic-row" data-action="edit" data-tab="${e.tab}" data-row="${e.row}" tabindex="0" role="button" aria-label="Edit ${e.topic}">
+        <div>
+            <div class="topic-name">${e.topic}</div>
+            ${showWhere ? html`<div class="topic-tab">${e.tab} · ${e.section}</div>` : ''}
+        </div>
+        <div>${e.sender
+            ? html`${person(e.sender, { me, kind: e.senderInherited ? 'inherited' : '' })}${e.senderInherited ? html`<span class="via" title="Set on the section's All topics row">via section</span>` : ''}`
+            : nobody()}</div>
+        <div>${people(e.cc, { me }, 2)}</div>
+        <div class="topic-actions">
+            ${!isSender ? html`<button class="btn sm" data-action="take" data-tab="${e.tab}" data-row="${e.row}" title="Become the Sender">Take</button>` : ''}
+            ${!isSender && !e.cc.includes(me) ? html`<button class="btn sm" data-action="cc-me" data-tab="${e.tab}" data-row="${e.row}" title="Get copied on these emails">CC me</button>` : ''}
+            <button class="btn sm icon-only quiet" data-action="edit" data-tab="${e.tab}" data-row="${e.row}" title="Edit Sender and CC" aria-label="Edit">${icon('pencil', 'sm')}</button>
+        </div>
+    </div>`;
+}
+
+const colHead = html`<div class="topic-row head" aria-hidden="true"><div>Topic</div><div>Sender</div><div>CC</div><div></div></div>`;
+
+function sectionCard(t, section, entries, total, me) {
+    const d = t.defaults.get(section);
+    return html`<section class="card flush section-card">
+        <div class="section-head">
+            <div class="section-name">${section}</div>
+            <span class="faint small">${plural(total, 'topic')}</span>
+            <div class="spacer"></div>
+            ${d ? html`<div class="section-default" title="Applies to every topic in this section that has no Sender of its own">
+                    <span>Section Sender</span>${d.sender ? person(d.sender, { me }) : nobody('None')}
+                    ${d.cc.length ? html`<span>CC</span>${people(d.cc, { me }, 2)}` : ''}
+                </div>
+                <button class="btn sm" data-action="edit" data-tab="${t.name}" data-row="${d.row}">${icon('pencil', 'xs')} Edit section</button>` : ''}
+        </div>
+        ${entries.length ? html`${colHead}${entries.map((e) => topicRow(e, me, false))}` : html`<div class="row small muted">${total ? 'No topics match this filter.' : 'No topics in this section yet. Add them in the sheet.'}</div>`}
+    </section>`;
+}
+
+function tabView(ctx, t) {
+    const me = ctx.me();
+    const f = ctx.state.topics.filter;
+    const sections = [...new Set([...t.defaults.keys(), ...t.entries.map((e) => e.section)])];
+    const open = t.entries.filter((e) => !e.sender).length;
+    const mine = t.entries.filter((e) => isMine(e, me)).length;
+    const cards = sections.map((sec) => {
+        const all = t.entries.filter((e) => e.section === sec);
+        const shown = all.filter((e) => FILTERS[f](e, me));
+        if (f !== 'all' && !shown.length) return '';
+        return sectionCard(t, sec, shown, all.length, me);
+    }).filter(Boolean);
+    const emptyText = f === 'mine' ? "You're not on any topics in this tab yet." : 'Every topic in this tab has a Sender.';
+    return html`
+        <div class="topic-head">
+            <div>
+                <h2>${t.name}</h2>
+                <div class="small muted" style="margin-top:3px">${plural(t.entries.length, 'topic')} · ${open ? html`<span class="text-warn">${open} without a Sender</span>` : 'all have a Sender'}${mine ? ` · you're on ${mine}` : ''}</div>
+            </div>
+            <div class="row-flex">
+                ${segmented('topic-filter', [{ value: 'all', label: 'All' }, { value: 'mine', label: 'Mine' }, { value: 'open', label: 'No Sender' }], f)}
+                <button class="btn" data-action="claim-tab" data-tab="${t.name}" title="Become the Sender for every section of this tab that has none">${icon('userPlus', 'sm')} Take open sections</button>
+            </div>
+        </div>
+        ${cards.length ? cards : html`<div class="card"><div class="empty"><div class="empty-glyph">${icon('check')}</div><h3>Nothing here</h3><p>${emptyText}</p></div></div>`}`;
+}
+
+function searchView(ctx, q) {
+    const me = ctx.me();
+    const f = ctx.state.topics.filter;
+    const hits = [];
+    for (const t of ctx.state.model.tabs) {
+        const rows = t.entries.filter((e) => (e.topic.toLowerCase().includes(q) || e.section.toLowerCase().includes(q) || t.name.toLowerCase().includes(q)) && FILTERS[f](e, me));
+        if (rows.length) hits.push({ t, rows });
+    }
+    const n = hits.reduce((a, h) => a + h.rows.length, 0);
+    return html`
+        <div class="topic-head">
+            <div><h2>Results</h2><div class="small muted" style="margin-top:3px">${plural(n, 'topic')} matching “${q}” in ${plural(hits.length, 'tab')}</div></div>
+            ${segmented('topic-filter', [{ value: 'all', label: 'All' }, { value: 'mine', label: 'Mine' }, { value: 'open', label: 'No Sender' }], f)}
+        </div>
+        ${hits.length ? hits.map(({ t, rows }) => html`<section class="card flush section-card">
+            <div class="section-head"><div class="section-name">${t.name}</div><span class="faint small">${plural(rows.length, 'match', 'matches')}</span></div>
+            ${colHead}${rows.map((e) => topicRow(e, me, true))}
+        </section>`) : html`<div class="card"><div class="empty"><div class="empty-glyph gray">${icon('search')}</div><h3>No topics found</h3><p>Try part of the name, like “graph” or “agent”.</p></div></div>`}`;
+}
+
+export function render(ctx) {
+    const s = ctx.state;
+    if (!ctx.ready()) return needsSetup(ctx, 'Connect Google and add the team sheet to see the topics.');
+    const m = s.model;
+    const me = ctx.me();
+    const ts = s.topics;
+    if (!ts.tab || !m.programTabs.includes(ts.tab)) {
+        const withMine = m.tabs.find((t) => t.entries.some((e) => isMine(e, me)));
+        ts.tab = (withMine || m.tabs[0] || {}).name || '';
+    }
+    const q = ts.query.trim().toLowerCase();
+    const groups = groupTabs(m.programTabs);
+    const stats = (name) => {
+        const t = m.tabs.find((x) => x.name === name);
+        return { mine: t.entries.filter((e) => isMine(e, me)).length, open: t.entries.filter((e) => !e.sender).length };
+    };
+    const t = m.tabs.find((x) => x.name === ts.tab);
+    return html`<div class="page">
+        <header class="page-head">
+            <div>
+                <h1 class="title">Topics</h1>
+                <p class="subtitle">Take the topics you own. Low ratings on a topic become emails in its Sender's Gmail, with the CC list copied.</p>
+            </div>
+            <div class="search">${icon('search', 'sm')}<input class="input" id="topic-search" type="search" placeholder="Search all topics" value="${ts.query}" data-input="topic-search" autocomplete="off"></div>
+        </header>
+        <div class="topics-layout">
+            <nav class="card tablist" aria-label="Program tabs">
+                ${groups.map((g) => html`<div class="tablist-group">${g.name}</div>${g.items.map((it) => {
+                    const st = stats(it.name);
+                    return html`<button class="tab-item ${!q && it.name === ts.tab ? 'on' : ''}" data-action="pick-tab" data-tab="${it.name}" title="${it.name}">
+                        <span class="name">${it.label}</span>
+                        ${st.mine ? html`<span class="badge" title="Topics you're on">${st.mine}</span>` : st.open ? html`<span class="open-dot" title="${st.open} without a Sender"></span>` : ''}
+                    </button>`;
+                })}`)}
+            </nav>
+            <div>${q ? searchView(ctx, q) : t ? tabView(ctx, t) : ''}</div>
+        </div>
+    </div>`;
+}
+
+// ---------- Editor (side sheet) ----------
+
+function openEditor(ctx, t) {
+    const me = ctx.me();
+    const team = ctx.d.team;
+    let cc = [...t.ownCc];
+    let focus = 'cc';
+    const sectionSender = t.def ? t.def.sender : '';
+    const sectionCc = t.def ? t.def.cc : [];
+
+    const { box, close } = openLayer(html`
+        <div class="drawer-head">
+            <div class="eyebrow">${t.tab} · ${t.section}</div>
+            <h2 class="drawer-title">${t.isSection ? `All topics in ${t.section}` : t.topic}</h2>
+            ${t.isSection ? html`<p class="hint" style="margin:6px 0 0">Applies to every topic in this section. A topic's own Sender replaces it; a topic's own CC is added to it.</p>` : ''}
+            <button class="btn icon-only quiet drawer-close" data-x="close" aria-label="Close">${icon('x')}</button>
+        </div>
+        <div class="drawer-body">
+            <div class="field">
+                <div class="label-row"><label class="label" for="ed-sender">Sender</label><span class="hint">Gets the emails in their Gmail</span></div>
+                <input class="input" id="ed-sender" type="email" autocomplete="off" value="${t.ownSender}"
+                    placeholder="${!t.isSection && sectionSender ? `Empty = section's Sender (${nameOf(sectionSender)})` : 'name@interviewkickstart.com'}">
+                <div class="quick">
+                    <button class="btn sm" data-x="sender-me">${icon('user', 'xs')} Me</button>
+                    <button class="btn sm quiet" data-x="sender-clear">Clear</button>
+                </div>
+                <div class="error-text" id="ed-sender-err"></div>
+            </div>
+            <div class="field">
+                <div class="label-row"><span class="label">CC</span><span class="hint">Copied on every email</span></div>
+                <div class="tokens" id="ed-cc"></div>
+                <div class="quick"><button class="btn sm" data-x="cc-me">${icon('userPlus', 'xs')} Add me</button></div>
+                ${!t.isSection && sectionCc.length ? html`<div class="hint">Always copied too, from the section: ${sectionCc.map((e) => (e === me ? 'you' : nameOf(e))).join(', ')}</div>` : ''}
+                <div class="error-text" id="ed-cc-err"></div>
+            </div>
+            <div class="field">
+                <span class="label" id="ed-suggest-label" style="font-size:12.5px;color:var(--text-2)">Suggestions for CC</span>
+                <div class="suggest" id="ed-suggest"></div>
+            </div>
+        </div>
+        <div class="drawer-foot">
+            <button class="btn" data-x="close">Cancel</button>
+            <button class="btn primary" data-x="save">Save</button>
+        </div>`, { kind: 'drawer' });
+
+    const senderInput = box.querySelector('#ed-sender');
+    const ccBox = box.querySelector('#ed-cc');
+    const err = (id, text) => { box.querySelector(id).textContent = text || ''; };
+
+    function renderTokens() {
+        mount(ccBox, html`${cc.map((e, i) => html`<span class="token" title="${e}">${avatar(e, 20)}<span>${e === me ? 'You' : nameOf(e)}</span>
+            <button type="button" data-x="rm" data-i="${i}" aria-label="Remove ${e}">${icon('x', 'xs')}</button></span>`)}
+            <input id="ed-cc-input" type="email" autocomplete="off" placeholder="${cc.length ? 'Add another…' : 'Type an email, press Enter'}">`);
+    }
+    const ccInput = () => box.querySelector('#ed-cc-input');
+
+    function renderSuggest() {
+        const q = (focus === 'sender' ? senderInput.value : (ccInput() ? ccInput().value : '')).trim().toLowerCase();
+        const taken = new Set(focus === 'sender' ? [senderInput.value.trim().toLowerCase()] : cc);
+        const list = team.filter((e) => !taken.has(e) && (!q || e.includes(q) || nameOf(e).toLowerCase().includes(q))).slice(0, 8);
+        box.querySelector('#ed-suggest-label').textContent = focus === 'sender' ? 'Suggestions for Sender' : 'Suggestions for CC';
+        mount(box.querySelector('#ed-suggest'), list.length
+            ? list.map((e) => html`<button type="button" class="person ${e === me ? 'me' : ''}" data-x="pick" data-email="${e}" title="${e}">${avatar(e)}<span>${e === me ? 'You' : nameOf(e)}</span></button>`)
+            : html`<span class="hint">${q ? 'Type the full email address and press Enter.' : 'No suggestions yet.'}</span>`);
+    }
+
+    /** Adds whatever is typed in the CC box. Returns false if it isn't a valid email. */
+    function addTyped(refocus = true) {
+        const input = ccInput();
+        const text = input ? input.value.trim() : '';
+        if (!text) return true;
+        const parts = splitEmails(text);
+        const bad = parts.filter((p) => !isEmail(p));
+        for (const p of parts.filter(isEmail)) {
+            const e = p.toLowerCase();
+            if (!cc.includes(e)) cc.push(e);
+        }
+        renderTokens();
+        if (bad.length) {
+            ccInput().value = bad.join(', ');
+            err('#ed-cc-err', `“${bad.join(', ')}” isn't an email address`);
+            return false;
+        }
+        err('#ed-cc-err', '');
+        if (refocus) ccInput().focus();
+        renderSuggest();
+        return true;
+    }
+
+    renderTokens();
+    renderSuggest();
+    setTimeout(() => (t.isSection || t.ownSender ? ccInput() : senderInput).focus(), 60);
+
+    box.addEventListener('click', async (e) => {
+        if (e.target === ccBox) { ccInput().focus(); return; }
+        const b = e.target.closest('[data-x]');
+        if (!b) return;
+        const x = b.dataset.x;
+        if (x === 'close') close();
+        else if (x === 'sender-me') { senderInput.value = me; err('#ed-sender-err', ''); focus = 'cc'; renderSuggest(); }
+        else if (x === 'sender-clear') { senderInput.value = ''; senderInput.focus(); }
+        else if (x === 'cc-me') { if (!cc.includes(me)) cc.push(me); renderTokens(); renderSuggest(); }
+        else if (x === 'rm') { cc.splice(Number(b.dataset.i), 1); renderTokens(); renderSuggest(); ccInput().focus(); }
+        else if (x === 'pick') {
+            const email = b.dataset.email;
+            if (focus === 'sender') { senderInput.value = email; err('#ed-sender-err', ''); focus = 'cc'; }
+            else { if (!cc.includes(email)) cc.push(email); renderTokens(); ccInput().focus(); }
+            renderSuggest();
+        } else if (x === 'save') {
+            const sender = senderInput.value.trim().toLowerCase();
+            if (sender && !isEmail(sender)) { err('#ed-sender-err', `“${sender}” isn't an email address`); senderInput.focus(); return; }
+            if (!addTyped()) return;
+            const changes = [];
+            if (sender !== t.ownSender) changes.push(cell(t, 'sender', sender));
+            if (cc.join(', ') !== t.ownCc.join(', ')) changes.push(cell(t, 'cc', cc.join(', ')));
+            if (!changes.length) { close(); return; }
+            b.classList.add('busy');
+            b.textContent = 'Saving…';
+            try {
+                await ctx.ops.saveCells(changes, `Saved ${label(t)}`);
+                close();
+            } catch (ex) {
+                b.classList.remove('busy');
+                b.textContent = 'Save';
+                err('#ed-cc-err', String(ex.message || ex));
+            }
+        }
+    });
+    box.addEventListener('focusin', (e) => {
+        const f = e.target.id === 'ed-sender' ? 'sender' : e.target.id === 'ed-cc-input' ? 'cc' : null;
+        if (f && f !== focus) { focus = f; renderSuggest(); }
+    });
+    box.addEventListener('input', (e) => {
+        if (e.target.id === 'ed-cc-input' && /[,;\s]/.test(e.target.value.trim())) addTyped();
+        if (e.target.id === 'ed-cc-input' || e.target.id === 'ed-sender') renderSuggest();
+    });
+    box.addEventListener('keydown', (e) => {
+        if (e.target.id === 'ed-cc-input') {
+            if (e.key === 'Enter' || e.key === ',' || e.key === ';') { e.preventDefault(); addTyped(); }
+            else if (e.key === 'Backspace' && !e.target.value && cc.length) { cc.pop(); renderTokens(); renderSuggest(); ccInput().focus(); }
+        } else if (e.target.id === 'ed-sender' && e.key === 'Enter') {
+            e.preventDefault();
+            box.querySelector('[data-x="save"]').click();
+        }
+    });
+    box.addEventListener('focusout', (e) => {
+        // Typing a full address and clicking away keeps it
+        if (e.target.id === 'ed-cc-input' && isEmail(e.target.value.trim())) setTimeout(() => addTyped(false), 120);
+    });
+}
+
+// ---------- Actions ----------
+
+export function actions(ctx) {
+    return {
+        'pick-tab': (el) => {
+            ctx.state.topics.tab = el.dataset.tab;
+            ctx.state.topics.query = '';
+            ctx.render();
+        },
+        'seg:topic-filter': (value) => { ctx.state.topics.filter = value; ctx.render(); },
+        'input:topic-search': (el) => {
+            ctx.state.topics.query = el.value;
+            const pos = el.selectionStart;
+            ctx.render();
+            const again = document.getElementById('topic-search');
+            if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+        },
+        edit: (el) => openEditor(ctx, target(ctx, el.dataset.tab, el.dataset.row)),
+        take: async (el) => {
+            const t = target(ctx, el.dataset.tab, el.dataset.row);
+            const me = ctx.me();
+            if (t.sender && t.sender !== me) {
+                const ok = await confirmDialog({
+                    title: `Take over ${t.isSection ? `the ${t.section} section` : `“${t.topic}”`}?`,
+                    message: `${nameOf(t.sender)} is the Sender now. You'll become the Sender and get these emails. They'll see the change in their Activity.`,
+                    confirm: 'Take over',
+                });
+                if (!ok) return;
+            }
+            await ctx.ops.saveCells([cell(t, 'sender', me)], `You're the Sender for ${label(t)}`);
+        },
+        'cc-me': async (el) => {
+            const t = target(ctx, el.dataset.tab, el.dataset.row);
+            const me = ctx.me();
+            if (t.ownCc.includes(me)) return;
+            await ctx.ops.saveCells([cell(t, 'cc', [...t.ownCc, me].join(', '))], `You're CC'd on ${label(t)}`);
+        },
+        'claim-tab': async (el) => {
+            const t = ctx.state.model.tabs.find((x) => x.name === el.dataset.tab);
+            const me = ctx.me();
+            const openSections = [...t.defaults.entries()].filter(([, d]) => !d.sender);
+            if (!openSections.length) {
+                const ok = await confirmDialog({ title: 'Every section already has a Sender', message: 'Use Take on single topics, or Edit section to change a section\'s Sender.', confirm: 'OK', cancel: 'Close' });
+                return ok;
+            }
+            const affected = t.entries.filter((e) => !e.ownSender && openSections.some(([s]) => s === e.section)).length;
+            const ok = await confirmDialog({
+                title: `Become the Sender in ${t.name}?`,
+                message: `You'll be the Sender for ${plural(openSections.length, 'section')} (${plural(affected, 'topic')}) that ${openSections.length === 1 ? 'has' : 'have'} no Sender yet. Sections and topics that already have someone stay as they are.`,
+                confirm: 'Take them',
+            });
+            if (!ok) return;
+            await ctx.ops.saveCells(openSections.map(([section, d]) => ({ tab: t.name, row: d.row, section, topic: ALL_TOPICS, field: 'sender', value: me })),
+                `You're the Sender for ${plural(affected, 'topic')} in ${t.name}`);
+        },
+    };
+}

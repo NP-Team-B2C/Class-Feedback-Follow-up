@@ -3,7 +3,7 @@
 When learners rate a live class low, this extension writes them a personal "what went
 wrong?" email from **your own Gmail**, with your colleagues on that topic CC'd.
 - By default it saves **drafts** for you to review and send.
-- Each person can switch their own emails to **send automatically** (Setup → Drafts or send).
+- Each person can switch their own emails to **send automatically** (Settings → How emails go out).
 
 It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google logins.
 - Ratings come from Metabase question 600 (live class Zoom poll answers).
@@ -37,11 +37,11 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
 
 | What | Where |
 |---|---|
-| Your topics, Senders, CC lists | Extension → My topics, or directly in the sheet. Both are logged in the Change log tab |
+| Your topics, Senders, CC lists | Outreach → Topics, or directly in the sheet. Both are logged in the Change log tab |
 | Team email template, limits, lookback days | The sheet's **Settings** tab (`subject`, `body`, `overall_below`, `any_question_at_or_below`, `lookback_days`) |
-| Your own version of the email, your sign-off name | Extension → Email template |
-| Drafts or send automatically (your emails only) | Extension → Setup → Drafts or send |
-| Turn automatic runs off | Extension → Setup → Schedule |
+| Your own version of the email, your sign-off name | Outreach → Email |
+| Drafts or send automatically (your emails only) | Outreach → Settings → How emails go out |
+| Turn automatic runs off | Outreach → Settings → Schedule |
 
 Template placeholders: `{first_name}` `{full_name}` `{class_name}` `{class_date}` `{topic}`
 `{low_areas}` `{sender_name}`.
@@ -65,7 +65,7 @@ node tools/make-key.js    # only if the extension ID ever has to change (then re
   - `routing.js`, `claims.js`, `ratings.js` and `schedule.js` are pure functions.
   - `google.js` handles sign-in, Sheets and Gmail.
   - `sites.js` calls Metabase and Uplevel with the browser's logins.
-- `background.js`: schedule and runs. `popup.*` and `dashboard.*` are the UI.
+- `background.js`: schedule and runs. `dashboard.*` is the app shell and controller, `ui/page-*.js` are its pages, `ui/kit.js` is the small UI kit (templating, icons, dialogs, toasts), `ui.css` the design system (light and dark). `popup.*` is the toolbar popup.
 - `seed/topics.json`: the initial topic placement. `seed/PLACEMENT_NOTES.md` says how it was made.
 - `apps-script/ChangeLog.gs`: logs direct sheet edits.
 - `docs/superpowers/`: the design spec and the implementation plan.

@@ -1,0 +1,135 @@
+import { GOOGLE_CLIENT_ID, METABASE_URL, UPLEVEL_URL } from '../lib/config.js';
+import { html, icon, avatar, nameOf, toast, whenLong, relative } from './kit.js';
+
+function siteRow(name, glyph, status, url) {
+    const text = status === 'ok' ? 'Signed in' : status === 'no' ? 'Not signed in' : 'Not checked yet';
+    const dot = status === 'ok' ? 'good' : status === 'no' ? 'bad' : '';
+    return html`<div class="row">
+        <div class="row-icon gray">${icon(glyph, 'sm')}</div>
+        <div class="row-main"><div class="row-title">${name}</div><div class="row-sub row-flex" style="gap:6px"><span class="dot ${dot}"></span>${text}</div></div>
+        ${status === 'no' ? html`<a class="btn sm" href="${url}" target="_blank">${icon('external', 'xs')} Sign in</a>` : ''}
+    </div>`;
+}
+
+function modeCard(mode, on, glyph, title, text, tag) {
+    return html`<button class="mode-card ${on ? 'on' : ''}" data-action="set-mode" data-mode="${mode}" role="radio" aria-checked="${on}">
+        <div class="mode-top"><div class="row-icon ${mode === 'send' ? 'warn' : ''}">${icon(glyph, 'sm')}</div><span class="radio"></span></div>
+        <div class="mode-title">${title}</div>
+        <div class="small muted">${text}</div>
+        ${tag ? html`<span class="pill good" style="align-self:flex-start">${tag}</span>` : ''}
+    </button>`;
+}
+
+export function render(ctx) {
+    const s = ctx.state;
+    const me = s.me;
+    const m = s.model;
+    const send = s.personal.mode === 'send';
+    const next = s.status.nextRun;
+    const redirect = `https://${chrome.runtime.id}.chromiumapp.org/`;
+    return html`<div class="page" style="max-width:780px">
+        <header class="page-head"><div>
+            <h1 class="title">Settings</h1>
+            <p class="subtitle">Your account, the team sheet, and how your emails go out.</p>
+        </div></header>
+
+        <div class="group-title">Google account</div>
+        <div class="group">
+            ${me ? html`<div class="row">
+                    ${avatar(me.email, 40)}
+                    <div class="row-main"><div class="row-title">${me.name || nameOf(me.email)}</div><div class="row-sub">${me.email}</div></div>
+                    <button class="btn sm" data-action="connect">Switch account</button>
+                    <button class="btn sm quiet" data-action="disconnect">${icon('logout', 'xs')} Disconnect</button>
+                </div>`
+            : html`<div class="row">
+                    <div class="row-icon">${icon('google', 'sm')}</div>
+                    <div class="row-main"><div class="row-title">Not connected</div><div class="row-sub">Connect the Google account whose Gmail should hold your emails.</div></div>
+                    <button class="btn primary" data-action="connect">Connect Google</button>
+                </div>`}
+        </div>
+        ${!GOOGLE_CLIENT_ID ? html`<div class="group-foot text-bad">The Google client ID isn't set in lib/config.js, so sign-in can't work yet. See docs/SETUP.md, part A.</div>` : ''}
+
+        <div class="group-title">Team sheet</div>
+        <div class="group">
+            ${s.sheetId ? html`<div class="row">
+                <div class="row-icon ${m ? 'good' : s.loadError ? 'bad' : 'gray'}">${icon('table', 'sm')}</div>
+                <div class="row-main"><div class="row-title">${m ? m.title : 'Team sheet'}</div>
+                    <div class="row-sub">${m ? `${m.programTabs.length} program tabs` : s.loadError || 'Loading…'}</div></div>
+                <a class="btn sm" href="https://docs.google.com/spreadsheets/d/${s.sheetId}/edit" target="_blank">${icon('external', 'xs')} Open</a>
+            </div>` : ''}
+            <div class="row"><div class="row-main field">
+                <label class="label" for="sheet-link">${s.sheetId ? 'Switch to another sheet' : 'Paste the team sheet link'}</label>
+                <div class="row-flex">
+                    <input class="input" id="sheet-link" placeholder="https://docs.google.com/spreadsheets/d/…" style="flex:1;min-width:240px" data-enter="save-sheet">
+                    <button class="btn ${s.sheetId ? '' : 'primary'}" data-action="save-sheet">Save</button>
+                </div>
+            </div></div>
+            <div class="row">
+                <div class="row-icon gray">${icon('sparkle', 'sm')}</div>
+                <div class="row-main"><div class="row-title">Setting up for the team?</div>
+                    <div class="row-sub">Create the sheet with every program tab and topic filled in. Only one person does this, once.</div></div>
+                <button class="btn sm" data-action="create-sheet" ${me ? '' : 'disabled'}>Create team sheet</button>
+            </div>
+        </div>
+
+        <div class="group-title">Metabase and Uplevel</div>
+        <div class="group">
+            ${siteRow('Metabase', 'database', s.sites.metabase, METABASE_URL)}
+            ${siteRow('Uplevel', 'graduation', s.sites.uplevel, UPLEVEL_URL)}
+        </div>
+        <div class="group-foot row-flex">Outreach uses your logins in this Chrome. <button class="btn plain sm" data-action="check-sites">${icon('refresh', 'xs')} Check now</button></div>
+
+        <div class="group-title">How emails go out</div>
+        <div class="group"><div class="mode-cards" role="radiogroup">
+            ${modeCard('draft', !send, 'inbox', 'Save as drafts', 'Drafts wait in your Gmail. You review and send them yourself.', 'Recommended to start')}
+            ${modeCard('send', send, 'send', 'Send automatically', 'Emails go to learners straight from your Gmail, with no review step.')}
+        </div></div>
+        <div class="group-foot">Only affects topics where you're the Sender. Every email is recorded in the sheet either way, and no learner gets the same email twice.</div>
+
+        <div class="group-title">Schedule</div>
+        <div class="group"><div class="row">
+            <div class="row-icon">${icon('calendar', 'sm')}</div>
+            <div class="row-main"><div class="row-title">Run automatically</div>
+                <div class="row-sub">Mondays 10:00 and Fridays 12:00, India time${s.autoRun && next ? ` · next ${whenLong(next)} (${relative(next)})` : ''}</div></div>
+            <label class="switch"><input type="checkbox" data-change="auto-run" ${s.autoRun ? 'checked' : ''} aria-label="Run automatically"><span></span></label>
+        </div></div>
+        <div class="group-foot">Chrome needs to be open. If it was closed at that time, the run happens when Chrome next opens.</div>
+
+        ${m ? html`
+        <div class="group-title">Team sheet health</div>
+        <div class="group">
+            ${m.problems.length ? m.problems.slice(0, 25).map((p) => html`<div class="row">
+                <div class="row-icon warn">${icon('alert', 'sm')}</div>
+                <div class="row-main"><div class="row-title">${p.message}</div><div class="row-sub">${p.tab}${p.row ? `, row ${p.row}` : ''}</div></div>
+            </div>`) : html`<div class="row"><div class="row-icon good">${icon('check', 'sm')}</div><div class="row-main"><div class="row-title">No problems found</div><div class="row-sub">Emails, Senders and decisions all check out.</div></div></div>`}
+        </div>
+        ${m.unplaced.list.length ? html`
+            <div class="group-title">Topics not in any tab</div>
+            <div class="group">${m.unplaced.list.map((u) => html`<div class="row">
+                <div class="row-icon gray">${icon('layers', 'sm')}</div>
+                <div class="row-main"><div class="row-title">${u.topic}</div>
+                    <div class="row-sub">${[u.exampleClass, u.cohorts, u.note].filter(Boolean).join(' · ') || 'Seen in a recent class'}</div></div>
+            </div>`)}</div>
+            <div class="group-foot">Add each to the right tab in the sheet (copy the name exactly), then delete its row from the Unplaced topics tab.</div>` : ''}` : ''}
+
+        <div class="group-title">About</div>
+        <div class="group">
+            <div class="row"><div class="row-main"><div class="row-title">Extension ID</div><div class="row-sub"><code>${chrome.runtime.id}</code></div></div></div>
+            <div class="row"><div class="row-main"><div class="row-title">Google redirect URI</div><div class="row-sub"><code>${redirect}</code></div></div>
+                <button class="btn sm quiet" data-action="copy" data-text="${redirect}">${icon('copy', 'xs')} Copy</button></div>
+        </div>
+    </div>`;
+}
+
+export function actions(ctx) {
+    return {
+        connect: (el) => ctx.ops.connect(el),
+        disconnect: () => ctx.ops.disconnect(),
+        'save-sheet': (el) => ctx.ops.saveSheet(document.getElementById('sheet-link').value, el.tagName === 'BUTTON' ? el : null),
+        'create-sheet': (el) => ctx.ops.createSheet(el),
+        'check-sites': (el) => ctx.ops.checkSites(el),
+        'set-mode': (el) => ctx.ops.setMode(el.dataset.mode),
+        'change:auto-run': (el) => ctx.ops.setAutoRun(el.checked),
+        copy: async (el) => { await navigator.clipboard.writeText(el.dataset.text); toast('Copied'); },
+    };
+}

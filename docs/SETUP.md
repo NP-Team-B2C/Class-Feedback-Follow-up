@@ -40,7 +40,6 @@ extension with Google, so that each person can approve it for **their own** Gmai
 6. Put the Client ID in the extension, so nobody else has to:
    - open `lib/config.js` and paste it between the quotes of `GOOGLE_CLIENT_ID = ''`;
    - commit and push it to the GitHub repo.
-   - To try it before pushing, paste it on the extension's Setup page instead (box 1).
 
 **If IT has restricted third-party apps** in the Google Admin console, they may need to mark
 this app as trusted (Admin console → Security → API controls → App access control). Internal
@@ -81,21 +80,24 @@ Use your normal Chrome profile, the one where you use Gmail, Metabase and Upleve
    **Load unpacked**, and choose the folder that contains `manifest.json`.
    - If "Load unpacked" is greyed out, your company's Chrome policy blocks it. Ask IT.
    - Click the puzzle-piece icon and pin **Low-rating outreach**, so its button stays visible.
-3. The **Setup** page opens. Then:
+3. **Outreach** opens with a short checklist on its Overview page:
    1. **Connect Google:** pick your interviewkickstart.com account and allow what it asks.
       That's creating Gmail drafts, the team sheet, and your name and email.
-   2. **Team sheet:** paste the link you were sent → Save.
-   3. **Metabase and Uplevel:** sign in to both in normal tabs, then click **Check both**.
-   4. **Drafts or send:** start with **drafts**: they appear in your Gmail Drafts for you to
-      review and send. Once you trust the emails, you can switch to **send straight away**.
-      This only affects topics where you're the Sender, and it asks you to confirm first.
-   5. **Schedule:** leave it on, so it runs on Mondays 10:00 and Fridays 12:00 (India time).
-4. **Claim your topics.** Go to **My topics**, pick a tab, and then either:
-   - **Make me Sender for this whole tab**; or
-   - use **Me as Sender** on a section's *All topics* row (the whole section), or on single topics.
-   - Add co-owners with **Edit** → CC, either for the whole section (All topics row) or for one topic.
-5. **First test, in drafts mode.** On the **Runs** page, click **Run now**. Then check your
-   Gmail **Drafts**, and the **Drafted** tab of the sheet.
+   2. **Add the team sheet:** paste the link you were sent (Settings → Team sheet).
+   3. **Check Metabase and Uplevel:** sign in to both in normal tabs, then click **Check**.
+   4. **Choose your topics** (next step).
+   In **Settings** you'll also find:
+   - **How emails go out:** start with **Save as drafts**, so emails appear in your Gmail Drafts
+     for you to review and send. Once you trust them, you can switch to **Send automatically**.
+     This only affects topics where you're the Sender, and it asks you to confirm first.
+   - **Schedule:** leave it on, so it runs on Mondays 10:00 and Fridays 12:00 (India time).
+4. **Claim your topics.** Go to **Topics**, pick a program on the left (or search), then:
+   - **Take** a single topic, or **Take open sections** for the whole tab;
+   - **CC me** to be copied on a topic someone else sends;
+   - click any topic, or **Edit section**, to set the Sender and CC list for someone else.
+     Type an email and press Enter, or pick from the suggestions.
+5. **First test, in drafts mode.** On **Overview**, click **Run now**. Then check your Gmail
+   **Drafts**, and the **Drafted** tab of the sheet.
 
 ### Updating to a new version
 
@@ -109,9 +111,9 @@ icon on the extension in `chrome://extensions`. Your settings stay.
 | You see | Do this |
 |---|---|
 | "Not signed in to Metabase/Uplevel in this Chrome" | Open the site in a normal tab of this Chrome profile, sign in, then Run now |
-| "Google needs you to reconnect" | Setup → Connect Google |
+| "Google needs you to reconnect" | Settings → Switch account (or Connect Google) |
 | "No edit access to the team sheet" | Ask the sheet's owner to share it with you as an Editor |
 | "The Google client ID is not set yet" | Part A, step 6 |
 | Google says "redirect_uri_mismatch" | In part A, step 5, the address must be under **Authorized redirect URIs** (not JavaScript origins), exactly `https://cmpembfhccgcghbjjgejpjdnbefiliid.chromiumapp.org/`. Changes can take a few minutes to apply |
 | Classes listed under **Decisions** | Their topic is in more than one tab with different Senders. Pick the tab once and it's remembered for that class |
-| "Low ratings on topics with no Sender" in a run | Someone should claim those topics under My topics |
+| "Topics had low ratings but no Sender" | Someone should take those topics (Topics → No Sender filter) |

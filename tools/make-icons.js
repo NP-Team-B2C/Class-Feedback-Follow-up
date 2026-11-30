@@ -21,26 +21,26 @@ const chunk = (type, data) => {
 };
 
 function png(size) {
-    const teal = [15, 118, 110, 255];
+    // Blue-to-violet rounded square with a white envelope, like the app mark in the UI
+    const stops = [[72, 162, 255], [10, 108, 240], [91, 61, 245]];
+    const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+    const grad = (t) => (t < .52 ? mix(stops[0], stops[1], t / .52) : mix(stops[1], stops[2], (t - .52) / .48));
     const white = [255, 255, 255, 255];
     const clear = [0, 0, 0, 0];
-    const r = size * 0.2;
+    const r = size * 0.23;
     const px = (x, y) => {
-        // rounded square
         const cx = Math.min(Math.max(x, r), size - 1 - r);
         const cy = Math.min(Math.max(y, r), size - 1 - r);
         if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) return clear;
-        // envelope
-        const L = size * 0.2, R = size * 0.8, T = size * 0.3, B = size * 0.72;
-        const w = Math.max(1, size / 16);
-        if (x >= L && x <= R && y >= T && y <= B) {
+        const L = size * 0.22, R = size * 0.78, T = size * 0.3, B = size * 0.7;
+        const w = Math.max(1, size / 14);
+        if (x >= L - w / 2 && x <= R + w / 2 && y >= T - w / 2 && y <= B + w / 2) {
             const edge = x - L < w || R - x < w || y - T < w || B - y < w;
             const mid = (L + R) / 2;
             const vy = T + ((mid - L) - Math.abs(x - mid)) * ((B - T) * 0.55) / (mid - L);
-            const flap = Math.abs(y - vy) < w;
-            return edge || flap ? teal : white;
+            if (edge || (Math.abs(y - vy) < w * 0.8 && y < B - w)) return white;
         }
-        return teal;
+        return [...grad((x + y) / (2 * size)), 255];
     };
     const raw = Buffer.alloc(size * (size * 4 + 1));
     for (let y = 0; y < size; y++) {

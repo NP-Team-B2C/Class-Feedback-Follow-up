@@ -1,57 +1,89 @@
-import { istTime } from './lib/text.js';
+import { html, mount, icon, whenLong, whenShort, relative, plural } from './ui/kit.js';
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const open = (hash) => chrome.tabs.create({ url: chrome.runtime.getURL(`dashboard.html#${hash}`) });
+const open = (route) => chrome.tabs.create({ url: chrome.runtime.getURL(`dashboard.html#${route}`) });
+let confirming = false;
+let last = '';
 
-function lastRunText(r) {
-    if (!r) return '<span class="muted">No runs yet.</span>';
-    const when = istTime(Date.parse(r.at));
-    if (r.error) return `<div class="error">${esc(when)}: ${esc(r.error)}</div>`;
-    const bits = [`<b>${r.drafted.length}</b> ${r.mode === 'send' ? 'email(s) sent' : 'draft(s) created'}`];
-    if (r.failed.length) bits.push(`<span class="bad">${r.failed.length} failed</span>`);
-    if (r.skipped.length) bits.push(`${r.skipped.length} skipped`);
-    return `Last run ${esc(when)}: ${bits.join(', ')}.`;
-}
-
-async function refresh() {
-    const s = await chrome.runtime.sendMessage({ type: 'status' });
-    const ok = (b) => `<span class="dot ${b ? 'ok' : 'no'}"></span>`;
-    $('status').innerHTML = [
-        `<div>${ok(!!s.google)}Google: ${s.google ? esc(s.google.email) : 'not connected'}</div>`,
-        `<div>${ok(!!s.sheetId)}Team sheet: ${s.sheetId ? 'set' : 'not set'}</div>`,
-        `<div><span class="dot ${s.mode === 'send' ? 'wait' : 'ok'}"></span>${s.mode === 'send' ? '<b>Sends emails</b> (no review step)' : 'Saves drafts (you send them)'}</div>`,
-        `<div><span class="dot ${s.autoRun ? 'ok' : 'wait'}"></span>${s.autoRun ? `Next automatic run: ${esc(istTime(s.nextRun))}` : 'Automatic runs are off'}</div>`,
-    ].join('');
-    $('progress').hidden = !s.running;
-    $('progress').textContent = s.running ? `Running: ${s.progress || 'working'}…` : '';
-    $('run').disabled = s.running || !s.google || !s.sheetId;
-    $('last').innerHTML = lastRunText(s.lastRun);
-    $('run').textContent = s.mode === 'send' ? 'Run now (sends)' : 'Run now';
-    $('footnote').textContent = s.mode === 'send'
-        ? 'Sending is on: emails go to learners straight away. Change it in the dashboard, Setup.'
-        : 'Creates drafts only. Nothing is sent. Review them in your Gmail Drafts.';
-    state.mode = s.mode;
+function attention(s) {
     const r = s.lastRun;
-    const notes = [];
-    if (!s.google || !s.sheetId) notes.push('<a href="#" data-go="setup">Finish setup</a> to start.');
-    if (r && r.pendingDecisions && r.pendingDecisions.forMe) notes.push(`<a href="#" data-go="decisions">${r.pendingDecisions.forMe} class(es) need you to pick a tab</a>`);
-    if (r && r.noSender && r.noSender.length) notes.push(`<a href="#" data-go="run">${r.noSender.length} topic(s) with low ratings have no Sender</a>`);
-    $('attention').innerHTML = notes.map((n) => `<div class="small">${n}</div>`).join('');
+    const items = [];
+    if (!s.google || !s.sheetId) items.push({ icon: 'sliders', kind: 'warn', title: 'Finish setup', sub: 'Connect Google and add the team sheet', go: 'overview' });
+    if (r && r.pendingDecisions && r.pendingDecisions.forMe) items.push({ icon: 'signpost', kind: 'warn', title: `${plural(r.pendingDecisions.forMe, 'class', 'classes')} ${r.pendingDecisions.forMe === 1 ? 'needs' : 'need'} you to pick a program`, go: 'decisions' });
+    if (r && r.noSender && r.noSender.length) items.push({ icon: 'userPlus', kind: 'warn', title: `${plural(r.noSender.length, 'topic')} with low ratings ${r.noSender.length === 1 ? 'has' : 'have'} no Sender`, go: 'topics' });
+    if (r && !r.error && r.failed && r.failed.length) items.push({ icon: 'alert', kind: 'bad', title: `${plural(r.failed.length, 'email')} failed last run`, go: 'activity' });
+    return items;
 }
 
-document.addEventListener('click', (e) => {
+function view(s) {
+    const send = s.mode === 'send';
+    const r = s.lastRun;
+    const items = attention(s);
+    const ready = s.google && s.sheetId;
+    return html`
+        <div class="pop-head">
+            <div class="app-mark sm">${icon('mail')}</div>
+            <div class="brand-name">Outreach</div>
+            <div class="spacer"></div>
+            <span class="pill ${send ? 'warn' : ''}" title="How your emails go out">${icon(send ? 'send' : 'inbox', 'xs')}${send ? 'Sends' : 'Drafts'}</span>
+        </div>
+
+        <div class="pop-card">
+            ${s.running ? html`
+                <div class="running"><div class="spinner"></div><div><div class="row-title">Running…</div><div class="small muted">${s.progress || 'Working'}</div></div></div>
+                <div class="progress" style="position:absolute;left:0;right:0;bottom:0"><i></i></div>`
+            : html`
+                <div class="eyebrow">${s.autoRun ? 'Next automatic run' : 'Automatic runs are off'}</div>
+                <div class="pop-when">${s.autoRun ? whenLong(s.nextRun) : 'Manual only'}</div>
+                <div class="small muted">${s.autoRun ? `${relative(s.nextRun)} · India time` : 'Turn them on in Settings'}</div>
+                ${r ? (r.error
+                    ? html`<div class="banner bad" style="margin-top:12px;padding:10px 12px"><div class="small"><b>Last run stopped</b> · ${whenShort(Date.parse(r.at))}<div class="muted" style="margin-top:2px">${r.error}</div></div></div>`
+                    : html`<div class="pop-stats">
+                        <div><b>${r.drafted.length}</b>${r.mode === 'send' ? 'sent' : 'drafted'}</div>
+                        <div><b>${r.skipped.length}</b>skipped</div>
+                        <div><b>${r.failed.length}</b>failed</div>
+                        <div style="margin-left:auto;text-align:right">last run<br>${whenShort(Date.parse(r.at))}</div>
+                    </div>`) : ''}`}
+        </div>
+
+        ${items.length ? html`<div class="pop-list list" style="margin-top:10px">${items.map((it) => html`
+            <div class="row click" data-go="${it.go}">
+                <div class="row-icon ${it.kind}">${icon(it.icon, 'sm')}</div>
+                <div class="row-main"><div class="row-title small">${it.title}</div>${it.sub ? html`<div class="row-sub">${it.sub}</div>` : ''}</div>
+                ${icon('chevron', 'chev sm')}
+            </div>`)}</div>` : ''}
+
+        <div class="pop-actions" style="margin-top:12px">
+            ${confirming ? html`
+                <div class="pop-confirm small"><b>Sending is on.</b> This run emails learners straight away.</div>
+                <div class="row-flex" style="flex-wrap:nowrap"><button class="btn" data-x="cancel" style="flex:1">Cancel</button><button class="btn danger-fill" data-x="run-confirmed" style="flex:1">Run and send</button></div>`
+            : html`<button class="btn primary" data-x="run" ${s.running || !ready ? 'disabled' : ''}>${icon('play', 'sm')} Run now</button>`}
+            <button class="btn" data-go="overview">Open Outreach</button>
+        </div>`;
+}
+
+async function refresh(force) {
+    const s = await chrome.runtime.sendMessage({ type: 'status' });
+    const key = JSON.stringify([s.running, s.progress, s.lastRun && s.lastRun.at, s.mode, s.autoRun, s.google && s.google.email, s.sheetId, confirming]);
+    if (!force && key === last) return;
+    last = key;
+    mount($('pop'), view(s));
+    $('pop').dataset.mode = s.mode;
+}
+
+document.addEventListener('click', async (e) => {
     const go = e.target.closest('[data-go]');
-    if (go) { e.preventDefault(); open(go.dataset.go); }
-});
-$('open').addEventListener('click', () => open('topics'));
-const state = { mode: 'draft' };
-$('run').addEventListener('click', async () => {
-    if (state.mode === 'send' && !confirm('Sending is on: this run will send the emails to learners now. Continue?')) return;
-    const r = await chrome.runtime.sendMessage({ type: 'run' });
-    if (r && r.error) $('last').innerHTML = `<div class="error">${esc(r.error)}</div>`;
-    refresh();
+    if (go) { open(go.dataset.go); window.close(); return; }
+    const b = e.target.closest('[data-x]');
+    if (!b) return;
+    if (b.dataset.x === 'run' && $('pop').dataset.mode === 'send') { confirming = true; return refresh(true); }
+    if (b.dataset.x === 'cancel') { confirming = false; return refresh(true); }
+    if (b.dataset.x === 'run' || b.dataset.x === 'run-confirmed') {
+        confirming = false;
+        await chrome.runtime.sendMessage({ type: 'run' });
+        refresh(true);
+    }
 });
 
-refresh();
+refresh(true);
 setInterval(refresh, 1000);

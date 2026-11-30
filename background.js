@@ -48,7 +48,8 @@ async function doRun(trigger) {
         await chrome.storage.session.remove(['running', 'progress']);
     }
     summary.trigger = trigger;
-    await chrome.storage.local.set({ lastRun: summary });
+    const { runs = [] } = await chrome.storage.local.get('runs');
+    await chrome.storage.local.set({ lastRun: summary, runs: [summary, ...runs].slice(0, 15) });
     await updateBadge(summary);
     if (trigger === 'schedule' || summary.error) notify(summary);
     return summary;
