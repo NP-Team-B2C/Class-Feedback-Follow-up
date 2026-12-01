@@ -26,11 +26,11 @@ export function render(ctx) {
     const me = ctx.me();
     const { pending, pendingForMe } = ctx.d;
     const mineFirst = [...pendingForMe, ...pending.filter((d) => !pendingForMe.includes(d))];
-    const decided = ctx.state.model.decisions.list.filter((d) => d.tab).slice(-40).reverse();
+    const decided = ctx.state.model.decisions.list.filter((d) => d.tab && !pending.includes(d)).slice(-40).reverse();
     return html`<div class="page" style="max-width:900px">
         <header class="page-head"><div>
             <h1 class="title">Decisions</h1>
-            <p class="subtitle">Some topics are taught in more than one program, like Unsupervised Learning in SwitchUp and ML interview prep. Say once which program a class belongs to, and every future session follows it.</p>
+            <p class="subtitle">Some topics are taught in more than one program, like Unsupervised Learning in SwitchUp and ML interview prep, or India Low-code and No-code, which share topic names. Say once which program a class belongs to, and every future session follows it.</p>
         </div></header>
 
         ${mineFirst.length ? mineFirst.map((d) => {
@@ -42,6 +42,7 @@ export function render(ctx) {
                     <span class="faint small">Topic · ${d.topic}</span>
                 </div>
                 <h3 class="decision-title">${d.className}</h3>
+                ${d.tab ? html`<div class="small muted" style="margin-top:4px">Was assigned to ${d.tab}. The topic list has changed since, so that no longer says who gets these ratings.</div>` : ''}
                 ${cs.length ? html`<div class="row-flex small muted" style="margin:6px 0 4px">Learners came from
                     ${cs.map((c) => html`<span class="pill">${c.name}${c.n != null ? html`<span class="faint">· ${c.n}</span>` : ''}</span>`)}</div>` : ''}
                 <div class="label" style="margin-top:14px">Which program is this class part of?</div>
@@ -72,9 +73,8 @@ export function actions(ctx) {
         'change-decision': (el) => {
             const d = ctx.state.model.decisions.list.find((x) => x.className === el.dataset.class);
             if (!d) return;
-            const inTabs = (ctx.state.model.index.get(normKey(d.topic)) || []).map((e) => e.tab);
-            const fallback = inTabs.length > 1 ? inTabs : ctx.state.model.programTabs;
-            const withCandidates = d.candidates ? d : { ...d, candidates: fallback.join(', ') };
+            const known = ctx.d.candidates(d);
+            const withCandidates = { ...d, candidates: (known.length > 1 ? known : ctx.state.model.programTabs).join(', ') };
             const { box, close } = openLayer(html`
                 <h2 class="dialog-title">Which program is this class part of?</h2>
                 <p class="dialog-text">${d.className}</p>

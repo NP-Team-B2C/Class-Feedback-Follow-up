@@ -6,7 +6,8 @@ import { SheetStore } from './lib/sheet.js';
 import { normKey } from './lib/text.js';
 import { myRoles, diffRoles, absorbOwnChange } from './lib/roles.js';
 import { nextSlot } from './lib/schedule.js';
-import { pendingUpdates } from './lib/topic-sync.js';
+import { pendingUpdates, appliedAlready } from './lib/topic-sync.js';
+import { placesOf, entriesAt, needsNewDecision } from './lib/routing.js';
 import { html, mount, icon, avatar, nameOf, toast, confirmDialog, openLayer, busy } from './ui/kit.js';
 import * as overview from './ui/page-overview.js';
 import * as topics from './ui/page-topics.js';
@@ -57,20 +58,27 @@ function teamEmails(m, me) {
 function derive() {
     const m = state.model;
     const me = state.me && state.me.email;
-    const noUpdates = { tabs: [], added: 0, merged: 0, linked: 0, retired: 0, fresh: 0, renamed: 0 };
+    const noUpdates = { tabs: [], added: 0, merged: 0, linked: 0, retired: 0, fresh: 0, renamed: 0, moved: 0 };
     const empty = { roles: {}, diffs: [], pending: [], pendingForMe: [], team: me ? [me] : [], senderOf: () => '', candidates: () => [], updates: noUpdates, updatesDismissed: false };
     if (!m || !me) return empty;
-    const updates = state.seed ? pendingUpdates(state.seed, m.tabs) : noUpdates;
+    // Once a topic list is applied, later edits in the sheet are the team's: only a newer list is offered
+    const updates = state.seed && !appliedAlready(m.settings.topic_list_version, state.seed.version) ? pendingUpdates(state.seed, m.tabs) : noUpdates;
     const updatesDismissed = !!state.seed && state.seedDismissed === `${state.sheetId}|${state.seed.version}`;
     const roles = myRoles(m.tabs, me);
     const snapOk = state.snapshot && state.snapshot.email === me && state.snapshot.sheetId === state.sheetId;
     const diffs = snapOk ? diffRoles(state.snapshot.roles, roles) : [];
-    const senderOf = (tab, topic) => {
-        const e = (m.index.get(normKey(topic)) || []).find((x) => normKey(x.tab) === normKey(tab));
+    // place: a tab, or "Tab › Section" when the tab lists the topic in more than one section
+    const senderOf = (place, topic) => {
+        const e = entriesAt(m.index.get(normKey(topic)) || [], place)[0];
         return e ? e.sender : '';
     };
-    const candidates = (d) => d.candidates.split(',').map((x) => x.trim()).filter(Boolean);
-    const pending = m.decisions.list.filter((d) => !d.tab);
+    // Where a class could go, from the sheet as it is now (falls back to what was recorded)
+    const candidates = (d) => {
+        const es = m.index.get(normKey(d.topic)) || [];
+        if (es.length > 1) return placesOf(es);
+        return d.candidates.split(',').map((x) => x.trim()).filter(Boolean);
+    };
+    const pending = m.decisions.list.filter((d) => !d.tab || needsNewDecision(d, m.index));
     const pendingForMe = pending.filter((d) => candidates(d).some((t) => senderOf(t, d.topic) === me));
     return { roles, diffs, pending, pendingForMe, team: teamEmails(m, me), senderOf, candidates, updates, updatesDismissed };
 }

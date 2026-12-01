@@ -1,6 +1,6 @@
 {
   "generated": "2026-12-01",
-  "source": "owners.csv (180 days) + KYPs; agentic and India Transformative tabs from the KYPs of Nov 2026 and Uplevel class topics",
+  "source": "owners.csv (180 days) + KYPs; agentic and India Transformative tabs from the KYPs of Nov 2026 and Uplevel class topics; India Low-code and No-code split into their own sections (same module names, different classes)",
   "tabs": [
     {
       "name": "DSA",
@@ -510,18 +510,13 @@
           ]
         },
         {
-          "name": "Low-code & No-code",
+          "name": "Low-code",
           "topics": [
             "Agentic Fundamentals (Reflex → Reasoning)",
             "RAG Knowledge Agents",
             "Multi-Agent Orchestration I",
             "Multi-Agent Orchestration II",
-            "Conversational & Multimodal Agents"
-          ]
-        },
-        {
-          "name": "Low-code",
-          "topics": [
+            "Conversational & Multimodal Agents",
             "Agentic Workflow Management (Specialized Domain Agent)",
             "Evaluating & Operationalizing AI Agents",
             "Optimizing & Fine-Tuning Agents",
@@ -533,6 +528,11 @@
         {
           "name": "No-code",
           "topics": [
+            "Agentic Fundamentals (Reflex → Reasoning)",
+            "RAG Knowledge Agents",
+            "Multi-Agent Orchestration I",
+            "Multi-Agent Orchestration II",
+            "Conversational & Multimodal Agents",
             "AI Product Architecture",
             "Evaluating & Optimizing AI Agents",
             "Personalization & Fine-Tuning of Agents",
@@ -542,7 +542,8 @@
       ],
       "alsoMatches": {
         "Agentic AI Foundations & Reflex Agents": [
-          "Agentic AI Foundations and Reflex Agents"
+          "Agentic AI Foundations and Reflex Agents",
+          "Agentic Fundamentals (Reflex → Reasoning)"
         ],
         "RAG Foundations & Knowledge Agents": [
           "RAG Powered Knowledge Agents"
@@ -577,6 +578,9 @@
         "Evaluating & Optimizing AI Agents": [
           "Evaluating AI Agents and Optimizing their Performance",
           "Evaluation & Optimizing AI Agents: Performance & Cost Efficiency"
+        ],
+        "Multimodal Conversational System": [
+          "Conversational & Multimodal Agents"
         ]
       },
       "retired": [
@@ -603,8 +607,9 @@
       },
       "notes": {
         "Advanced RAG & Context Engineering": "Uplevel files these classes under \"RAG Powered Knowledge Agents\", so their ratings go to RAG Foundations & Knowledge Agents",
-        "Multimodal Conversational System": "India SWE classes are filed under \"Conversational & Multimodal Agents\" (Low-code & No-code section)",
-        "Multi-Agent Orchestration II": "No Uplevel topic with this name yet"
+        "Multimodal Conversational System": "Uplevel files these classes under \"Conversational & Multimodal Agents\", the Low-code and No-code name",
+        "Multi-Agent Orchestration II": "No Uplevel topic with this name yet",
+        "Agentic AI Foundations & Reflex Agents": "Uplevel also files some of these classes under \"Agentic Fundamentals (Reflex → Reasoning)\", the Low-code and No-code name"
       }
     },
     {
@@ -804,5 +809,5 @@
       "reason": "Only the PwC x IK Agentic AI Accelerator (B2B) cohorts had these classes; there is no tab for that program."
     }
   ],
-  "version": "2026-12-01"
+  "version": "2026-12-01.2"
 }

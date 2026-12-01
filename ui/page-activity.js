@@ -56,7 +56,7 @@ export function render(ctx) {
                 <div class="row">
                     <div class="row-icon ${d.to ? 'good' : 'gray'}">${icon(d.to ? 'userPlus' : 'user', 'sm')}</div>
                     <div class="row-main change-text"><div class="row-title">${d.topic}</div>
-                        <div class="row-sub">${d.tab} · ${roleText(d.from)}<span class="arrow">→</span>${roleText(d.to)}</div></div>
+                        <div class="row-sub">${d.tab}${d.section ? ` › ${d.section}` : ''} · ${roleText(d.from)}<span class="arrow">→</span>${roleText(d.to)}</div></div>
                 </div>`)}</div>`
             : html`<div class="muted" style="padding:2px 20px 18px">No changes to your topics since you last looked.</div>`}
         </section>

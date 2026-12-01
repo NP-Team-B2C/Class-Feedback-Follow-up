@@ -1,3 +1,4 @@
+import { kypDate } from '../lib/topic-sync.js';
 import { GOOGLE_CLIENT_ID, METABASE_URL, UPLEVEL_URL } from '../lib/config.js';
 import { html, icon, avatar, nameOf, toast, whenLong, relative, plural } from './kit.js';
 
@@ -22,7 +23,7 @@ function modeCard(mode, on, glyph, title, text, tag) {
 
 function topicListRow(ctx) {
     const u = ctx.d.updates;
-    const v = ctx.state.seed.version;
+    const v = kypDate(ctx.state.seed.version);
     if (!u.tabs.length) {
         return html`<div class="row">
             <div class="row-icon good">${icon('check', 'sm')}</div>
@@ -32,7 +33,7 @@ function topicListRow(ctx) {
     return html`<div class="row">
         <div class="row-icon">${icon('sparkle', 'sm')}</div>
         <div class="row-main"><div class="row-title">New topics from the latest KYPs</div>
-            <div class="row-sub">${[u.fresh ? plural(u.fresh, 'new topic') : '', u.renamed ? `${u.renamed} renamed` : '', u.retired ? `${u.retired} to move to Older curriculum` : ''].filter(Boolean).join(', ')} in ${plural(u.tabs.length, 'tab')}${v ? ` · KYPs as of ${v}` : ''}</div></div>
+            <div class="row-sub">${[u.fresh ? plural(u.fresh, 'new topic') : '', u.renamed ? `${u.renamed} renamed` : '', u.moved ? `${u.moved} moved to their own section` : '', u.linked ? `${plural(u.linked, 'topic')} linked to more Uplevel names` : '', u.retired ? `${u.retired} to move to Older curriculum` : ''].filter(Boolean).join(', ')} in ${plural(u.tabs.length, 'tab')}${v ? ` · KYPs as of ${v}` : ''}</div></div>
         <button class="btn sm primary" data-action="review-update">Review</button>
     </div>`;
 }

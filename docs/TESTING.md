@@ -30,7 +30,9 @@ Gmail and nobody receives anything until you press Send.
 If the run drafted nothing, the Activity details say why. The usual reasons:
 - None of your topics had a low rating in the last 7 days.
 - The topics with low ratings have another Sender, or no Sender.
-- A class needs a decision first. It appears under **Decisions**.
+- A class needs a decision first. It appears under **Decisions**. India Low-code and No-code
+  classes share topic names, so if those two sections have different Senders, each class is
+  asked about once ("India - Transformative GenAI › Low-code" or "› No-code").
 
 ## Test 2: nothing is drafted twice
 

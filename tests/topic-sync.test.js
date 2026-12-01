@@ -92,7 +92,7 @@ test('a KYP topic already in the sheet gets the Uplevel names, and takes the old
     const plan = planTab(seedTab, rows);
     // Old RAG has a different own Sender (B): it is not folded in, and its name is not added
     assert.ok(!plan.merged.some((m) => m.topic === 'Old RAG'));
-    assert.deepEqual(plan.linked, [{ topic: 'New RAG', aliases: ['Old RAG Typo'] }]);
+    assert.deepEqual(plan.linked.map(({ topic, aliases }) => ({ topic, aliases })), [{ topic: 'New RAG', aliases: ['Old RAG Typo'] }]);
     const p = parsed(plan.rows);
     assert.deepEqual(p.problems, []);
     assert.equal(entry(plan.rows, 'New RAG').sender, C);
@@ -191,7 +191,7 @@ test('SheetStore.updateTopics rewrites the tab, clears left-over rows and logs i
 
     const log = api.tab(TAB.changes).slice(1);
     assert.equal(log.length, 1);
-    assert.match(log[0][3], /Updated the topic list \(KYPs as of 2026-12-01\): 3 new, 2 renamed, 1 moved to Older curriculum/);
+    assert.match(log[0][3], /Updated the topic list \(KYPs as of 2026-12-01\): 1 new, 2 renamed, 1 moved to Older curriculum/);
 
     // Second update: nothing to do, nothing written
     const calls = api.calls.length;

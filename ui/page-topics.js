@@ -1,6 +1,6 @@
 import { ALL_TOPICS } from '../lib/config.js';
 import { normKey, isEmail, splitEmails } from '../lib/text.js';
-import { OLDER } from '../lib/topic-sync.js';
+import { OLDER, addedKinds, kypDate } from '../lib/topic-sync.js';
 import { html, mount, icon, avatar, person, people, nobody, segmented, openLayer, confirmDialog, nameOf, plural } from './kit.js';
 import { needsSetup } from './page-overview.js';
 
@@ -93,7 +93,7 @@ export function updateBanner(ctx, { compact = false } = {}) {
         <div class="row-icon">${icon('sparkle', 'sm')}</div>
         <div style="flex:1;min-width:0">
             <div class="banner-title">New topics from the latest KYPs</div>
-            <div class="banner-text">${[u.fresh ? plural(u.fresh, 'new topic') : '', u.renamed ? `${u.renamed} renamed` : '', u.retired ? `${u.retired} to move to “${OLDER}”` : ''].filter(Boolean).join(', ')} in ${tabs}. Senders and CCs are kept.</div>
+            <div class="banner-text">${[u.fresh ? plural(u.fresh, 'new topic') : '', u.renamed ? `${u.renamed} renamed` : '', u.moved ? `${u.moved} moved to their own section` : '', u.linked ? `${plural(u.linked, 'topic')} linked to more Uplevel names` : '', u.retired ? `${u.retired} to move to “${OLDER}”` : ''].filter(Boolean).join(', ')} in ${tabs}. Senders and CCs are kept.</div>
         </div>
         <div class="row-flex" style="flex-wrap:nowrap">
             ${compact ? '' : html`<button class="btn sm quiet" data-action="dismiss-update">Not now</button>`}
@@ -109,12 +109,12 @@ export function openUpdateDialog(ctx) {
     const who = (e) => (e === me ? 'you' : nameOf(e));
     const { box, close } = openLayer(html`
         <h2 class="dialog-title">Update the topic lists</h2>
-        <p class="dialog-text">From the KYPs as of ${ctx.state.seed.version || 'the latest update'}. Topics get their latest KYP names. Where Uplevel still uses an older name or a typo, that name stays linked to the topic, so ratings keep arriving and the topic keeps its Sender and CC. Topics no longer in the KYP move to “${OLDER}” at the bottom of their tab, with the same people. Nothing is deleted.</p>
+        <p class="dialog-text">From the KYPs as of ${kypDate(ctx.state.seed.version) || 'the latest update'}. Topics get their latest KYP names. Where Uplevel still uses an older name or a typo, that name stays linked to the topic, so ratings keep arriving and the topic keeps its Sender and CC. Topics no longer in the KYP move to “${OLDER}” at the bottom of their tab, with the same people. Nothing is deleted.</p>
         <div class="update-list">${u.tabs.map((t) => html`
             <section class="update-tab">
-                <div class="update-tab-name">${t.tab}<span class="faint small">${[t.added.some((a) => !a.merged.length) ? ` · ${t.added.filter((a) => !a.merged.length).length} new` : '', t.added.some((a) => a.merged.length) ? ` · ${t.added.filter((a) => a.merged.length).length} renamed` : '', t.retired.length ? ` · ${t.retired.length} older` : ''].join('')}</span></div>
-                <ul class="update-items">${t.added.map((a) => html`<li><span class="pill ${a.merged.length ? '' : 'good'}">${a.merged.length ? 'Renamed' : 'New'}</span><span class="update-topic" title="${a.topic}">${a.topic}</span><span class="faint small update-meta">${a.merged.length ? `was ${a.merged.join(', ')}` : a.section}${a.shownSender || a.sender ? ` · Sender ${who(a.shownSender || a.sender)}` : ''}</span></li>`)}
-                ${t.linked.map((l) => html`<li><span class="pill">Linked</span><span class="update-topic">${l.topic}</span><span class="faint small update-meta">also matches ${l.aliases.join(', ')}</span></li>`)}
+                <div class="update-tab-name">${t.tab}<span class="faint small">${(() => { const k = addedKinds(t.added); return [k.fresh ? ` · ${k.fresh} new` : '', k.renamed ? ` · ${k.renamed} renamed` : '', k.moved ? ` · ${k.moved} moved` : '', t.linked.length ? ` · ${t.linked.length} linked` : '', t.retired.length ? ` · ${t.retired.length} older` : ''].join(''); })()}</span></div>
+                <ul class="update-items">${t.added.map((a) => { const kind = a.merged.length ? 'Renamed' : a.moved.length ? 'Moved' : 'New'; return html`<li><span class="pill ${kind === 'New' ? 'good' : ''}">${kind}</span><span class="update-topic" title="${a.topic}">${a.topic}</span><span class="faint small update-meta" title="${a.moved.length ? `From ${a.moved.join(', ')} to ${a.section}` : ''}">${a.merged.length ? `was ${a.merged.join(', ')}` : a.moved.length ? `to ${a.section}` : a.section}${a.shownSender || a.sender ? ` · Sender ${who(a.shownSender || a.sender)}` : ''}</span></li>`; })}
+                ${t.linked.map((l) => html`<li><span class="pill">Linked</span><span class="update-topic">${l.topic}</span><span class="faint small update-meta">${l.section} · also matches ${l.aliases.join(', ')}</span></li>`)}
                 ${t.retired.map((r) => html`<li><span class="pill">Older</span><span class="update-topic muted">${r.topic}</span></li>`)}</ul>
             </section>`)}</div>
         <div class="dialog-actions" style="margin-top:18px">

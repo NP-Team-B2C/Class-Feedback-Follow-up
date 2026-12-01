@@ -26,11 +26,15 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
     ratings come to the same row.
   - Topics from earlier KYPs that Uplevel still schedules sit in **Older curriculum** at the
     bottom of the tab, still routed.
+  - A topic name appears once per section. Two sections of a tab may list the same name when
+    they are different classes under one Uplevel name, like India Low-code and No-code.
 - **Topic first.** A class goes to the Sender of its topic.
   - If the topic is in more than one tab with **different** Senders (e.g. "Unsupervised
     Learning" in SwitchUp and ML interview prep), the extension asks those Senders once
     which tab that class belongs to, and remembers it for everyone.
-  - If every tab has the same Sender, nothing is asked.
+  - The same goes for two sections of one tab: the choice is then "Tab › Section", e.g.
+    "India - Transformative GenAI › Low-code".
+  - If every place has the same Sender, nothing is asked.
 - **Each learner gets one email per class.** Every draft or sent email is recorded in the
   sheet's **Drafted** tab, as Uplevel student IDs only, and claimed there first. So two people never
   email the same learner about the same class.
@@ -50,7 +54,11 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
 
 When the KYPs change, the topic list in `seed/topics.json` is updated and pushed. After
 reloading the extension, one person clicks **Topics → Review → Update the sheet**. New topics are
-added, renamed ones keep their Sender and CC, and nothing is deleted.
+added, renamed ones keep their Sender and CC, and nothing is deleted. The sheet's Settings tab
+then records `topic_list_version`. From then on, changes the team makes in the sheet stand:
+Outreach offers an update again only when a newer topic list ships. That update shows
+everything that differs from the new list, including topics someone removed, so read the
+list before clicking Update.
 
 Template placeholders: `{first_name}` `{full_name}` `{class_name}` `{class_date}` `{topic}`
 `{low_areas}` `{sender_name}`.

@@ -95,7 +95,7 @@ function attentionItems(ctx) {
     }
     if (r && !r.error && r.failed && r.failed.length) items.push({ icon: 'alert', kind: 'bad', title: `${plural(r.failed.length, 'email')} failed in the last run`, sub: 'They are tried again on the next run', go: 'activity' });
     if (d.diffs.length) items.push({ icon: 'users', kind: '', title: `Your topics changed (${d.diffs.length})`, sub: 'Someone updated a Sender or CC', go: 'activity' });
-    if (d.updates.tabs.length && !d.updatesDismissed) items.push({ icon: 'sparkle', kind: '', title: 'New topics from the latest KYPs', sub: `${plural(d.updates.added, 'topic')} to add or rename in the team sheet`, go: 'topics' });
+    if (d.updates.tabs.length && !d.updatesDismissed) items.push({ icon: 'sparkle', kind: '', title: 'New topics from the latest KYPs', sub: `${plural(d.updates.added + d.updates.linked + d.updates.retired, 'topic')} to add, rename or move in the team sheet`, go: 'topics' });
     if (m && m.unplaced.list.length) items.push({ icon: 'layers', kind: 'gray', title: `${plural(m.unplaced.list.length, 'topic')} not in any tab`, sub: 'Low ratings for these reach no one yet', go: 'settings' });
     if (m && m.problems.length) items.push({ icon: 'info', kind: 'gray', title: `${plural(m.problems.length, 'problem')} in the team sheet`, sub: m.problems[0].message, go: 'settings' });
     return items;

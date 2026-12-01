@@ -22,16 +22,29 @@ test('seed has a valid shape', () => {
     assert.ok(Array.isArray(seed.unplaced));
 });
 
-test('seed has no topic twice in the same tab', () => {
+test('seed has no topic twice in a section, and shares names across sections only where meant', () => {
+    // India Low-code and No-code teach different classes under the same five module names
+    const meant = new Set([
+        'India - Transformative GenAI|agentic fundamentals (reflex → reasoning)',
+        'India - Transformative GenAI|rag knowledge agents',
+        'India - Transformative GenAI|multi-agent orchestration i',
+        'India - Transformative GenAI|multi-agent orchestration ii',
+        'India - Transformative GenAI|conversational & multimodal agents',
+    ]);
+    const sharedNow = new Set();
     for (const t of seed.tabs) {
-        const seen = new Set();
+        const inTab = new Set();
         for (const s of t.sections) {
+            const seen = new Set();
             for (const topic of s.topics) {
-                assert.ok(!seen.has(normKey(topic)), `"${topic}" twice in ${t.name}`);
+                assert.ok(!seen.has(normKey(topic)), `"${topic}" twice in ${t.name} › ${s.name}`);
                 seen.add(normKey(topic));
+                if (inTab.has(normKey(topic))) sharedNow.add(`${t.name}|${normKey(topic)}`);
+                inTab.add(normKey(topic));
             }
         }
     }
+    assert.deepEqual([...sharedNow].sort(), [...meant].sort());
 });
 
 // Only on the machine that has the 180-day topic list from the earlier Node tool
@@ -54,13 +67,18 @@ test('retired, alsoMatches and renamedSections entries are consistent', () => {
         const current = new Set(t.sections.flatMap((s) => s.topics.map(normKey)));
         const retired = new Set((t.retired || []).map(normKey));
         for (const r of retired) assert.ok(!current.has(r), `"${r}" is both current and retired in ${t.name}`);
+        // Also matches names are unique within a section and never a topic of that section
+        const sectionsOf = (topic) => t.sections.filter((s) => s.topics.some((x) => normKey(x) === normKey(topic)));
         const names = new Set();
         for (const [topic, olds] of Object.entries(t.alsoMatches || {})) {
             assert.ok(current.has(normKey(topic)), `alsoMatches key "${topic}" is not a current topic in ${t.name}`);
-            for (const o of olds) {
-                assert.ok(!current.has(normKey(o)), `Also-matches name "${o}" is also a current topic in ${t.name}`);
-                assert.ok(!names.has(normKey(o)), `Also-matches name "${o}" is listed twice in ${t.name}`);
-                names.add(normKey(o));
+            for (const s of sectionsOf(topic)) {
+                for (const o of olds) {
+                    assert.ok(!s.topics.some((x) => normKey(x) === normKey(o)), `Also-matches name "${o}" is also a topic in ${t.name} › ${s.name}`);
+                    const k = `${normKey(s.name)}|${normKey(o)}`;
+                    assert.ok(!names.has(k), `Also-matches name "${o}" is listed twice in ${t.name} › ${s.name}`);
+                    names.add(k);
+                }
             }
         }
         const sections = new Set(t.sections.map((s) => normKey(s.name)));
