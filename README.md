@@ -35,6 +35,12 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
   - The same goes for two sections of one tab: the choice is then "Tab › Section", e.g.
     "India - Transformative GenAI › Low-code".
   - If every place has the same Sender, nothing is asked.
+- **Topics in no tab.** Every topic rated in a run is checked, low ratings or not. One that
+  isn't in any tab (by its name or an Also matches name) is added once to the **Unplaced
+  topics** tab and shown on Overview and in Settings, so the team can place it.
+  - Low ratings on such a topic email nobody. Each run lists them in Activity, and the
+    Overview card names them.
+  - A class with no topic in Uplevel goes by its class name instead.
 - **Each learner gets one email per class.** Every draft or sent email is recorded in the
   sheet's **Drafted** tab, as Uplevel student IDs only, and claimed there first. So two people never
   email the same learner about the same class.

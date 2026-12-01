@@ -59,7 +59,7 @@ function derive() {
     const m = state.model;
     const me = state.me && state.me.email;
     const noUpdates = { tabs: [], added: 0, merged: 0, linked: 0, retired: 0, fresh: 0, renamed: 0, moved: 0 };
-    const empty = { roles: {}, diffs: [], pending: [], pendingForMe: [], team: me ? [me] : [], senderOf: () => '', candidates: () => [], updates: noUpdates, updatesDismissed: false };
+    const empty = { roles: {}, diffs: [], pending: [], pendingForMe: [], team: me ? [me] : [], senderOf: () => '', candidates: () => [], updates: noUpdates, updatesDismissed: false, unplaced: [] };
     if (!m || !me) return empty;
     // Once a topic list is applied, later edits in the sheet are the team's: only a newer list is offered
     const updates = state.seed && !appliedAlready(m.settings.topic_list_version, state.seed.version) ? pendingUpdates(state.seed, m.tabs) : noUpdates;
@@ -80,7 +80,11 @@ function derive() {
     };
     const pending = m.decisions.list.filter((d) => !d.tab || needsNewDecision(d, m.index));
     const pendingForMe = pending.filter((d) => candidates(d).some((t) => senderOf(t, d.topic) === me));
-    return { roles, diffs, pending, pendingForMe, team: teamEmails(m, me), senderOf, candidates, updates, updatesDismissed };
+    // Topics in no tab; the ones with low ratings in the last run first
+    const lowLast = new Map(((state.status.lastRun && state.status.lastRun.unplacedLow) || []).map((u) => [normKey(u.topic), u.learners]));
+    const unplaced = m.unplaced.list.map((u) => ({ ...u, low: lowLast.get(normKey(u.topic)) || 0 }))
+        .sort((a, b) => (b.low > 0) - (a.low > 0));
+    return { roles, diffs, pending, pendingForMe, team: teamEmails(m, me), senderOf, candidates, updates, updatesDismissed, unplaced };
 }
 
 // ---------- Loading ----------
@@ -143,6 +147,19 @@ function renderSidebar() {
         : html`<a class="account" href="#settings"><span class="row-icon gray">${icon('user')}</span><div class="account-text"><div class="account-name">Not connected</div><div class="account-mail">Connect Google in Settings</div></div></a>`}`);
 }
 
+// A link can point at one part of a page (data-anchor): scroll there once the page is drawn
+function jumpToAnchor() {
+    const id = state.anchor;
+    state.anchor = null;
+    const el = id && document.getElementById(id);
+    if (!el) return false;
+    el.scrollIntoView({ block: 'start' });
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+    return true;
+}
+
 function render() {
     derived = derive();
     state.route = routeFromHash();
@@ -161,7 +178,7 @@ const ctx = {
     ready: () => !!(state.me && state.sheetId && state.model),
     render,
     renderSidebar,
-    go(route) { if (location.hash.slice(1) === route) render(); else location.hash = route; },
+    go(route) { if (location.hash.slice(1) === route) { render(); jumpToAnchor(); } else location.hash = route; },
     ops: {},
 };
 
@@ -357,6 +374,7 @@ document.addEventListener('click', (e) => {
         e.preventDefault();
         if (goEl.dataset.tab) { state.topics.tab = goEl.dataset.tab; state.topics.query = ''; }
         if (goEl.dataset.filter) { state.topics.filter = goEl.dataset.filter; state.topics.query = ''; }
+        state.anchor = goEl.dataset.anchor || null;
         ctx.go(goEl.dataset.go);
         return;
     }
@@ -382,7 +400,7 @@ document.addEventListener('change', (e) => {
     const el = e.target.closest('[data-change]');
     if (el) { const fn = ACTIONS[`change:${el.dataset.change}`]; if (fn) guard(() => fn(el, e)); }
 });
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { render(); if (!jumpToAnchor()) window.scrollTo(0, 0); });
 
 // ---------- Live status ----------
 

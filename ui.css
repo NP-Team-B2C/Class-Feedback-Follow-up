@@ -405,6 +405,9 @@ textarea.input { height: auto; min-height: 300px; padding: 12px 14px; line-heigh
 /* ---------- Settings ---------- */
 .group-title { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 30px 6px 9px; }
 .group-title:first-of-type { margin-top: 0; }
+.group-title { scroll-margin-top: 24px; }
+.group-title.flash { animation: flash 1.6s ease-out; border-radius: 6px; }
+@keyframes flash { from { background: var(--accent-soft, rgba(10, 132, 255, .18)); color: var(--text); } }
 .group { background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow-1); overflow: hidden; }
 .group > * + * { border-top: 1px solid var(--sep); }
 .group .row { padding: 13px 18px; }

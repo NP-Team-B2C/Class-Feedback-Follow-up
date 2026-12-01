@@ -64,7 +64,8 @@ apps are usually allowed.
       who, when, which cell, old value and new value. The extension logs its own edits.
 5. Send the sheet's link to the team.
 6. Look at the **Unplaced topics** tab: those are the topics the setup couldn't place. Add
-   each one to the right tab (copy its name exactly), then delete its row.
+   each one to the right tab, or to Also matches of a topic (copy its name exactly), then
+   delete its row. Runs add any rated topic that isn't in a tab yet, low ratings or not.
 
 ---
 

@@ -42,7 +42,7 @@ async function doRun(trigger) {
             onProgress: setProgress,
         });
     } catch (e) {
-        summary = { at: new Date().toISOString(), error: String((e && e.message) || e), drafted: [], skipped: [], failed: [], problems: [], pendingDecisions: { added: 0, forMe: 0, waiting: 0 }, unplacedAdded: [], noSender: [] };
+        summary = { at: new Date().toISOString(), error: String((e && e.message) || e), drafted: [], skipped: [], failed: [], problems: [], pendingDecisions: { added: 0, forMe: 0, waiting: 0 }, unplacedAdded: [], unplacedLow: [], noSender: [] };
     } finally {
         await sites.close();
         await chrome.storage.session.remove(['running', 'progress']);

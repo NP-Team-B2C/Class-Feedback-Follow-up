@@ -2,7 +2,7 @@ import { UPLEVEL_URL } from '../lib/config.js';
 import { html, icon, avatar, nameOf, whenShort, dateShort, relative, plural } from './kit.js';
 import { needsSetup } from './page-overview.js';
 
-const pretty = (v) => (v && String(v).split(/[s,;]+/).filter(Boolean).every((x) => /@/.test(x)) ? String(v).split(/[s,;]+/).filter(Boolean).map(nameOf).join(', ') : v);
+const pretty = (v) => (v && String(v).split(/[\s,;]+/).filter(Boolean).every((x) => /@/.test(x)) ? String(v).split(/[\s,;]+/).filter(Boolean).map(nameOf).join(', ') : v);
 const studentLink = (id) => html`<a href="${UPLEVEL_URL}/update_student/${encodeURIComponent(id)}/" target="_blank">student ${id}</a>`;
 
 function runSummary(r) {
@@ -24,6 +24,7 @@ function runDetail(r) {
     if (r.failed.length) parts.push(html`<h4>Failed, tried again next run</h4>${list(r.failed, (d) => html`${d.className} · ${studentLink(d.studentId)} <span class="faint">· ${d.reason}</span>`)}`);
     if (r.skipped.length) parts.push(html`<h4>Skipped</h4>${list(r.skipped, (d) => html`${d.className} · ${studentLink(d.studentId)} <span class="faint">· ${d.reason}</span>`)}`);
     if (r.noSender && r.noSender.length) parts.push(html`<h4>Low ratings on topics with no Sender</h4>${list(r.noSender, (d) => html`${d.topic} <span class="faint">· ${d.tab}</span>`)}`);
+    if (r.unplacedLow && r.unplacedLow.length) parts.push(html`<h4>Low ratings on topics not in any tab (nobody was emailed)</h4>${list(r.unplacedLow, (u) => html`${u.topic} <span class="faint">· ${plural(u.learners, 'low rating')}</span>`)}`);
     if (r.unplacedAdded && r.unplacedAdded.length) parts.push(html`<h4>New topics not in any tab</h4>${list(r.unplacedAdded, (t) => t)}`);
     if (r.problems && r.problems.length) parts.push(html`<h4>Problems noticed</h4>${list(r.problems, (p) => p)}`);
     return parts.length ? parts : html`<div class="small muted">Nothing else to show.</div>`;

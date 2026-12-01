@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeSheetsApi } from './fake-api.js';
 import { SheetStore } from '../lib/sheet.js';
-import { runOnce } from '../lib/run.js';
+import { runOnce, NO_TOPIC_NOTE } from '../lib/run.js';
 import { HEADERS, TAB, COL, QUESTIONS, DEFAULT_SETTINGS } from '../lib/config.js';
 
 const ME = { email: 'me@ik.com', name: 'Asha Rao' };
@@ -170,6 +170,72 @@ test('an unknown topic is added to Unplaced once', async () => {
     assert.equal(un.length, 2);
     assert.equal(un[1][0], 'Brand New Topic');
     assert.equal(un[1][2], 'Live New');
+    assert.equal(un[1][4], 'Had low ratings when first seen');
+    assert.deepEqual(s.unplacedLow, [{ topic: 'Brand New Topic', learners: 1 }]);
+});
+
+test('a topic in no tab is flagged even with only good ratings, once; placed topics are not', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    api.tab(TAB.unplaced).push(['Welcome to Interview Kickstart', 'setup', '', '', 'Orientation']);
+    api.tab('IP Domain - ML')[2][5] = 'Deep Learning 1';
+    const f = fakes({ rowsByDate: { '2026-11-25': [
+        r(201, 'Workshop - 9', 'Live Workshop 9', '2026-11-25', 5),
+        r(202, 'Workshop - 9', 'Live Workshop 9', '2026-11-25', 4.8),
+        r(203, 'Deep Learning I', 'Live DL1', '2026-11-25', 5),
+        r(204, 'Deep  Learning 1', 'Live DL1 again', '2026-11-25', 5),
+        r(205, 'Welcome to Interview Kickstart', 'Welcome', '2026-11-25', 5),
+    ] } });
+    const s = await run(api, f);
+    assert.deepEqual(s.unplacedAdded, ['Workshop - 9']);
+    assert.deepEqual(s.unplacedLow, []);
+    assert.equal(f.lookups.length, 0);
+    const un = api.tab(TAB.unplaced);
+    assert.equal(un.length, 3);
+    assert.deepEqual(un[2].slice(0, 5), ['Workshop - 9', '2026-11-30', 'Live Workshop 9', 'ML IP Oct (2)', '']);
+
+    const s2 = await run(api, f);
+    assert.deepEqual(s2.unplacedAdded, []);
+    assert.equal(api.tab(TAB.unplaced).length, 3);
+});
+
+test('low ratings on a topic already in Unplaced are still reported in each run', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    api.tab(TAB.unplaced).push(['Training Session', 'setup', '', '', '']);
+    const f = fakes({ rowsByDate: { '2026-11-26': [
+        r(301, 'Training Session', 'Training', '2026-11-26', 2),
+        r(302, 'Training Session', 'Training', '2026-11-26', 5, [5, 5, 2, 5, 5]),
+        r(303, 'Training Session', 'Training', '2026-11-26', 5),
+    ] } });
+    const s = await run(api, f);
+    assert.deepEqual(s.unplacedAdded, []);
+    assert.deepEqual(s.unplacedLow, [{ topic: 'Training Session', learners: 2 }]);
+    assert.equal(api.tab(TAB.unplaced).length, 2);
+});
+
+test('a class with no topic in Uplevel is flagged once by its class name, and routes once that name is placed', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    const cls = 'Live Deep Learning Lab with Asha';
+    const f = fakes({
+        rowsByDate: { '2026-11-27': [r(401, '', cls, '2026-11-27', 2), r(402, '  ', cls, '2026-11-27', 5)] },
+        people: { 401: { name: 'Kiran', email: 'kiran@example.com' } },
+    });
+    const s = await run(api, f);
+    assert.deepEqual(s.unplacedAdded, [cls]);
+    assert.deepEqual(s.unplacedLow, [{ topic: cls, learners: 1 }]);
+    const un = api.tab(TAB.unplaced);
+    assert.equal(un.length, 2);
+    assert.equal(un[1][0], cls);
+    assert.equal(un[1][4], `${NO_TOPIC_NOTE}. Had low ratings when first seen`);
+
+    await run(api, f);
+    assert.equal(api.tab(TAB.unplaced).length, 2, 'not added again');
+
+    // The team adds the class name to Also matches of a topic I send for
+    api.tab('IP Domain - ML')[2][5] = cls;
+    const s3 = await run(api, f);
+    assert.equal(s3.drafted.length, 1);
+    assert.deepEqual(s3.unplacedLow, []);
+    assert.equal(drafted(api)[0][4], cls);
 });
 
 test('a learner without an email is skipped and the claim says why', async () => {

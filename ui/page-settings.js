@@ -115,21 +115,22 @@ export function render(ctx) {
         <div class="group-foot">Chrome needs to be open. If it was closed at that time, the run happens when Chrome next opens.</div>
 
         ${m ? html`
-        <div class="group-title">Team sheet health</div>
+        <div class="group-title" id="sheet-health">Team sheet health</div>
         <div class="group">
             ${m.problems.length ? m.problems.slice(0, 25).map((p) => html`<div class="row">
                 <div class="row-icon warn">${icon('alert', 'sm')}</div>
                 <div class="row-main"><div class="row-title">${p.message}</div><div class="row-sub">${p.tab}${p.row ? `, row ${p.row}` : ''}</div></div>
             </div>`) : html`<div class="row"><div class="row-icon good">${icon('check', 'sm')}</div><div class="row-main"><div class="row-title">No problems found</div><div class="row-sub">Emails, Senders and decisions all check out.</div></div></div>`}
         </div>
-        ${m.unplaced.list.length ? html`
-            <div class="group-title">Topics not in any tab</div>
-            <div class="group">${m.unplaced.list.map((u) => html`<div class="row">
-                <div class="row-icon gray">${icon('layers', 'sm')}</div>
+        ${ctx.d.unplaced.length ? html`
+            <div class="group-title" id="unplaced">Topics not in any tab</div>
+            <div class="group">${ctx.d.unplaced.map((u) => html`<div class="row">
+                <div class="row-icon ${u.low ? 'warn' : 'gray'}">${icon('layers', 'sm')}</div>
                 <div class="row-main"><div class="row-title">${u.topic}</div>
-                    <div class="row-sub">${[u.exampleClass, u.cohorts, u.note].filter(Boolean).join(' · ') || 'Seen in a recent class'}</div></div>
+                    <div class="row-sub">${[u.firstSeen && u.firstSeen !== 'setup' ? `First seen ${u.firstSeen}` : '', u.exampleClass, u.cohorts, u.note].filter(Boolean).join(' · ') || 'Seen in a recent class'}</div></div>
+                ${u.low ? html`<span class="pill warn" title="Low ratings in the last run. Nobody was emailed.">${plural(u.low, 'low rating')}</span>` : ''}
             </div>`)}</div>
-            <div class="group-foot">Add each to the right tab in the sheet (copy the name exactly), then delete its row from the Unplaced topics tab.</div>` : ''}` : ''}
+            <div class="group-foot">Every rated topic that isn't in a tab shows up here, with or without low ratings. Add it to the right tab in the sheet, or to Also matches of a topic with the right Sender (copy the name exactly). It then leaves this list, and you can delete its row from the Unplaced topics tab.</div>` : ''}` : ''}
 
         <div class="group-title">About</div>
         <div class="group">

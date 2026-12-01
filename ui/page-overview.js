@@ -96,8 +96,16 @@ function attentionItems(ctx) {
     if (r && !r.error && r.failed && r.failed.length) items.push({ icon: 'alert', kind: 'bad', title: `${plural(r.failed.length, 'email')} failed in the last run`, sub: 'They are tried again on the next run', go: 'activity' });
     if (d.diffs.length) items.push({ icon: 'users', kind: '', title: `Your topics changed (${d.diffs.length})`, sub: 'Someone updated a Sender or CC', go: 'activity' });
     if (d.updates.tabs.length && !d.updatesDismissed) items.push({ icon: 'sparkle', kind: '', title: 'New topics from the latest KYPs', sub: `${plural(d.updates.added + d.updates.linked + d.updates.retired, 'topic')} to add, rename or move in the team sheet`, go: 'topics' });
-    if (m && m.unplaced.list.length) items.push({ icon: 'layers', kind: 'gray', title: `${plural(m.unplaced.list.length, 'topic')} not in any tab`, sub: 'Low ratings for these reach no one yet', go: 'settings' });
-    if (m && m.problems.length) items.push({ icon: 'info', kind: 'gray', title: `${plural(m.problems.length, 'problem')} in the team sheet`, sub: m.problems[0].message, go: 'settings' });
+    if (d.unplaced.length) {
+        const low = d.unplaced.filter((u) => u.low);
+        const names = low.slice(0, 3).map((u) => u.topic).join(', ') + (low.length > 3 ? '…' : '');
+        items.push({
+            icon: 'layers', kind: low.length ? 'warn' : 'gray', title: `${plural(d.unplaced.length, 'topic')} not in any tab`,
+            sub: low.length ? `Low ratings in the last run, nobody emailed: ${names}` : 'Ratings for these reach no one yet',
+            go: 'settings', anchor: 'unplaced',
+        });
+    }
+    if (m && m.problems.length) items.push({ icon: 'info', kind: 'gray', title: `${plural(m.problems.length, 'problem')} in the team sheet`, sub: m.problems[0].message, go: 'settings', anchor: 'sheet-health' });
     return items;
 }
 
@@ -107,7 +115,7 @@ function attention(ctx) {
         <div class="card-head pad"><h2 class="card-title">Needs your attention</h2></div>
         ${items.length
             ? html`<div class="list" style="margin-top:6px">${items.map((it) => html`
-                <a class="row click" href="#${it.go}" data-go="${it.go}" ${it.filter ? html`data-filter="${it.filter}"` : ''}>
+                <a class="row click" href="#${it.go}" data-go="${it.go}" ${it.filter ? html`data-filter="${it.filter}"` : ''} ${it.anchor ? html`data-anchor="${it.anchor}"` : ''}>
                     <div class="row-icon ${it.kind}">${icon(it.icon, 'sm')}</div>
                     <div class="row-main"><div class="row-title">${it.title}</div><div class="row-sub">${it.sub}</div></div>
                     ${icon('chevron', 'chev sm')}
