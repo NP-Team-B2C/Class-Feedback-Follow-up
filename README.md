@@ -86,9 +86,13 @@ everything that differs from the new list, including topics someone removed, so 
 list before clicking Update.
 
 Template placeholders: `{first_name}` `{full_name}` `{class_name}` `{class_date}` `{topic}`
-`{instructor}` `{low_areas}` `{sender_name}`. The team's default email is the Curriculum
-Development follow-up; anyone can switch to their own version on the Email page. A sheet still
-holding the earlier default email, unedited, gets the current one on its next load.
+`{instructor}` `{low_areas}` `{low_area_questions}` `{sender_name}`. The team's default email is
+the Curriculum Development follow-up; anyone can switch to their own version on the Email page.
+- `{low_area_questions}` is one bulleted question for each thing the learner rated low (teaching
+  skills, speaker's knowledge, interactivity, content relevance, questions answered), so the
+  email asks only about those. If only the overall average was low, it asks about their
+  lowest-rated ones. The wording is in `QUESTION_BULLETS` in `lib/config.js`.
+- A sheet still holding an earlier default email, unedited, gets the current one on its next load.
 
 ## Privacy
 

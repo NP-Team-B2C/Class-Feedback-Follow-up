@@ -90,7 +90,10 @@ test('drafts for my topic, CCs the right people, and records it', async () => {
     assert.match(body, /I’m Asha Rao, from the Curriculum Development Team/);
     // Question 600 here has no instructor column and the class name no "with …"
     assert.match(body, /attending the “Deep Learning I” live class with our instructor on November 28, 2026,/);
-    assert.match(body, /• Teaching Skills: /);
+    // Rated 3 for content relevance and interactivity: those two get a question each, nothing else
+    const bullets = body.split('\r\n').filter((l) => l.startsWith('• ')).map((l) => l.split(':')[0]);
+    assert.deepEqual(bullets, ['• Interactivity', '• Content Relevance']);
+    assert.match(body, /share a little more detail on the following\?\r\n\r\n• Interactivity: /);
     assert.match(body, /Warm regards,\r\nAsha Rao$/);
     const rows = drafted(api);
     assert.equal(rows.length, 1);
@@ -513,4 +516,14 @@ test('Settings: a key listed twice counts once, the first row', async () => {
     sheet[TAB.settings].push(['lookback_days', '3']);
     const m = await new SheetStore(new FakeSheetsApi(sheet), 'sheet1', ME.email).load();
     assert.equal(m.settings.lookback_days, 7);
+});
+
+test("a sheet holding the team's earlier email (four fixed questions) gets the one that asks only about low areas", async () => {
+    const sheet = teamSheet();
+    sheet[TAB.settings].push(['body', OLD_DEFAULT_BODIES[0]]);
+    const api = new FakeSheetsApi(sheet);
+    const m = await new SheetStore(api, 'sheet1', ME.email).load();
+    assert.equal(m.settings.body, DEFAULT_SETTINGS.body);
+    assert.ok(m.settings.body.includes('{low_area_questions}'));
+    assert.ok(!m.settings.body.includes('Overall Understanding'));
 });

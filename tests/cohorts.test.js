@@ -172,3 +172,26 @@ test('findLow keeps every cohort of the learner and the class, and the instructo
     assert.deepEqual(splitCohorts(null), []);
     assert.equal(longDate('2026-11-05'), 'November 5, 2026');
 });
+
+test('lowAreaQuestions: a bullet for each low question in the email order; if only the overall was low, the lowest ones', async () => {
+    const { lowAreaQuestions } = await import('../lib/ratings.js');
+    const { QUESTIONS } = await import('../lib/config.js');
+    const [relevance, knowledge, teaching, interactive, answered] = Object.keys(QUESTIONS);
+    const lines = (t) => t.split('\n').map((l) => l.split(':')[0]);
+    assert.deepEqual(lines(lowAreaQuestions({ lowQuestions: [answered, teaching], scores: {} })), ['• Teaching Skills', '• Questions Answered']);
+    assert.deepEqual(lines(lowAreaQuestions({ lowQuestions: [], scores: { [knowledge]: 3.5, [interactive]: 3.5, [relevance]: 4 } })),
+        ["• Speaker’s Knowledge", '• Interactivity']);
+    assert.equal(lines(lowAreaQuestions({ lowQuestions: [], scores: {} })).length, 5, 'no ratings at all: every question');
+});
+
+test('findLow: the low questions of a learner who rated the same class twice are merged', async () => {
+    const { findLow } = await import('../lib/ratings.js');
+    const { COL, QUESTIONS } = await import('../lib/config.js');
+    const [relevance, , teaching] = Object.keys(QUESTIONS);
+    const base = { [COL.topic]: 'T', [COL.className]: 'C', [COL.date]: '2026-11-28', [COL.studentUrl]: 'https://uplevel.interviewkickstart.com/update_student/5/', [COL.cohort]: '', [COL.overall]: 4 };
+    const all = (v) => Object.fromEntries(Object.keys(QUESTIONS).map((q) => [q, v]));
+    const { items } = findLow([{ ...base, ...all(5), [relevance]: 2 }, { ...base, ...all(5), [teaching]: 3 }], { overall_below: 4, any_question_at_or_below: 3 });
+    assert.equal(items.length, 1);
+    assert.deepEqual(items[0].lowQuestions, [relevance, teaching]);
+    assert.equal(items[0].scores[relevance], 2);
+});
