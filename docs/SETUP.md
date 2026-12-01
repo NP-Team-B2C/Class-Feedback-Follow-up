@@ -1,13 +1,14 @@
 # Setup
 
-There are three parts. Parts A and B are done **once for the whole team**. Part C is done by
-**each person**.
+There are four parts. Parts A, B and D are done **once for the whole team** (D is already
+done). Part C is done by **each person**.
 
 | Part | Who | Time |
 |---|---|---|
 | A. Google Cloud: let the extension use Gmail and Sheets | One person with an interviewkickstart.com Google account | about 15 min |
 | B. Create the team sheet | One person (after A) | about 5 min |
 | C. Install and connect | Everyone | about 5 min each |
+| D. The team's ratings question | Done: Metabase question 2680 | – |
 
 The extension's ID is fixed: **`cmpembfhccgcghbjjgejpjdnbefiliid`**. It's the same on
 every computer, which is why one Google Cloud setup works for everyone.
@@ -53,7 +54,9 @@ apps are usually allowed.
 2. On the extension's **Setup** page, open **"Setting this up for the first time? Create the team sheet"**
    and click **Create team sheet**. It appears in your Google Drive with:
    - every program tab, its topics already filled in (from the KYPs and the last 180 days of classes);
-   - the tabs the extension uses: Class decisions, Drafted, Unplaced topics, Settings, Change log.
+   - the tabs the extension uses: Class decisions, Drafted, Unplaced topics, Settings, Change log,
+     and Cohorts (which program each learner cohort belongs to; a sheet made earlier gets it on
+     the next load).
 3. Open the sheet → **Share** → add everyone who'll use the extension as an **Editor** (or a
    team Google Group).
 4. **Turn on the edit log for direct sheet edits:**
@@ -101,6 +104,29 @@ Use your normal Chrome profile, the one where you use Gmail, Metabase and Upleve
 5. **First test, in drafts mode.** On **Overview**, click **Run now**. Then check your Gmail
    **Drafts**, and the **Drafted** tab of the sheet.
 
+---
+
+## D. The team's ratings question (done: question 2680)
+
+The ratings come from Metabase question **2680**, "Class ratings – Class Feedback Follow-up", in
+**Our analytics** next to question 600. Nothing to do unless it ever has to be rebuilt.
+
+Why not question 600: it shows only one of each learner's cohorts (any one of them, often an old
+one) and not the cohorts the class was held for. So when a topic is taught in programs with
+different Senders, many sessions would wait for a pick. Question 2680 lists every cohort of each
+learner and of each class, so nearly every learner goes to the right Sender by themselves.
+
+Good to know:
+- Uplevel stores names and emails encrypted. So learners' names and emails come from Uplevel at
+  run time, and the instructor's name from the class name ("… Live Class with Priya").
+- The SQL isn't in this repo, because the repo is public and the SQL describes Uplevel's
+  database. To rebuild the question: **+ New → SQL query**, database **Uplevel** (check the
+  database picker above the editor), paste the SQL, set **from_Date** and **to_Date** to type
+  **Date**, run it for a recent day, and save it in **Our analytics**. If it gets a new number,
+  put that number in the `metabase_question` row of the team sheet's **Settings** tab.
+- The SQL has no "?" anywhere: Metabase's database driver reads one as a parameter.
+- To go back to question 600, set `metabase_question` to 600.
+
 ### Updating to a new version
 
 Download the ZIP again (or `git pull`), replace the folder's contents, then click the reload
@@ -117,5 +143,6 @@ icon on the extension in `chrome://extensions`. Your settings stay.
 | "No edit access to the team sheet" | Ask the sheet's owner to share it with you as an Editor |
 | "The Google client ID is not set yet" | Part A, step 6 |
 | Google says "redirect_uri_mismatch" | In part A, step 5, the address must be under **Authorized redirect URIs** (not JavaScript origins), exactly `https://cmpembfhccgcghbjjgejpjdnbefiliid.chromiumapp.org/`. Changes can take a few minutes to apply |
-| Classes listed under **Decisions** | Their topic is in more than one tab with different Senders. Pick the tab once and it's remembered for that class |
+| Class sessions listed under **Decisions** | Their topic is in programs with different Senders and the learners' cohorts don't say which. Pick the program for that session. To avoid it next time, add the cohort to the **Cohorts** tab |
+| Settings → Learner programs says "Only one cohort per learner" | The sheet's Settings tab points `metabase_question` at a question without every cohort (like 600). Set it to 2680 (part D) |
 | "Topics had low ratings but no Sender" | Someone should take those topics (Topics → No Sender filter) |

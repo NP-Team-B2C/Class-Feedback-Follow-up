@@ -19,7 +19,7 @@ function runSummary(r) {
 function runDetail(r) {
     const list = (items, fmt) => html`<ul>${items.map((x) => html`<li>${fmt(x)}</li>`)}</ul>`;
     const parts = [];
-    if (r.from) parts.push(html`<div class="small muted" style="margin-top:4px">Classes from ${dateShort(r.from)} to ${dateShort(r.to)} · ${r.mode === 'send' ? 'sending' : 'drafts'} · ${r.ratings ?? 0} ratings read</div>`);
+    if (r.from) parts.push(html`<div class="small muted" style="margin-top:4px">Classes from ${dateShort(r.from)} to ${dateShort(r.to)} · ${r.mode === 'send' ? 'sending' : 'drafts'} · ${r.ratings ?? 0} ratings read${r.byCohort ? ` · ${plural(r.byCohort, 'low rating')} matched to the learner's program by cohort` : ''}</div>`);
     if (r.drafted.length) parts.push(html`<h4>${r.mode === 'send' ? 'Sent' : 'Drafted'}</h4>${list(r.drafted, (d) => html`${d.className} <span class="faint">· ${dateShort(d.date)} · </span>${studentLink(d.studentId)}${d.cc ? html`<span class="faint"> · ${d.cc} CC</span>` : ''}`)}`);
     if (r.failed.length) parts.push(html`<h4>Failed, tried again next run</h4>${list(r.failed, (d) => html`${d.className} · ${studentLink(d.studentId)} <span class="faint">· ${d.reason}</span>`)}`);
     if (r.skipped.length) parts.push(html`<h4>Skipped</h4>${list(r.skipped, (d) => html`${d.className} · ${studentLink(d.studentId)} <span class="faint">· ${d.reason}</span>`)}`);

@@ -75,8 +75,11 @@ function derive() {
     // Where a class could go, from the sheet as it is now (falls back to what was recorded)
     const candidates = (d) => {
         const es = m.index.get(normKey(d.topic)) || [];
-        if (es.length > 1) return placesOf(es);
-        return d.candidates.split(',').map((x) => x.trim()).filter(Boolean);
+        const recorded = d.candidates.split(',').map((x) => x.trim()).filter(Boolean);
+        if (es.length < 2) return recorded;
+        // The places the run offered (narrowed to the learners' programs), while the sheet still has them
+        if (recorded.length > 1 && recorded.every((p) => entriesAt(es, p).length)) return recorded;
+        return placesOf(es);
     };
     const pending = m.decisions.list.filter((d) => !d.tab || needsNewDecision(d, m.index));
     const pendingForMe = pending.filter((d) => candidates(d).some((t) => senderOf(t, d.topic) === me));
@@ -298,11 +301,11 @@ ctx.ops.run = async () => {
     render();
 };
 
-ctx.ops.decide = async (className, tab) => {
-    await state.store.decide(className, tab);
+ctx.ops.decide = async (className, date, tab) => {
+    await state.store.decide(className, date, tab);
     await reload();
     render();
-    toast(`Future sessions of this class go to ${tab}`);
+    toast(date ? `This session goes to ${tab}` : `Every session of this class goes to ${tab}`);
 };
 
 /** Sender/CC edits. changes: [{tab, row, section, topic, field, value}] */

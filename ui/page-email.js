@@ -4,12 +4,13 @@ import { html, mount, icon, avatar, nameOf, toggle, toast } from './kit.js';
 
 const SAMPLE = {
     first_name: 'Asha', full_name: 'Asha Rao', class_name: 'Live Dynamic Programming with Priya',
-    class_date: '28 Nov 2026', topic: 'Dynamic Programming',
+    class_date: 'November 28, 2026', topic: 'Dynamic Programming', instructor: 'Priya Sharma',
     low_areas: 'how relevant the content was and how interactive the session was',
 };
 const HELP = {
     first_name: "Learner's first name", full_name: "Learner's full name", class_name: 'Class name',
-    class_date: 'Date of the class', topic: 'Topic name', low_areas: 'What they rated low', sender_name: 'Your sign-off name',
+    class_date: 'Date of the class', topic: 'Topic name', instructor: "Instructor's name",
+    low_areas: 'What they rated low', sender_name: 'Your sign-off name',
 };
 
 const team = (ctx) => (ctx.state.model ? ctx.state.model.settings : DEFAULT_SETTINGS);

@@ -6,7 +6,11 @@ wrong?" email from **your own Gmail**, with your colleagues on that topic CC'd.
 - Each person can switch their own emails to **send automatically** (Settings → How emails go out).
 
 It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google logins.
-- Ratings come from Metabase question 600 (live class Zoom poll answers).
+- Ratings come from Metabase question 2680 (live class Zoom poll answers, with every cohort of
+  each learner and of each class; see SETUP part D). Question 600 also works, with one cohort
+  per learner.
+- Uplevel stores names and emails encrypted, so the instructor's name is taken from the class
+  name ("… Live Class with Priya").
 - Learner names and emails come from Uplevel, the same lookup as the eye icon on a student page.
 - No API keys, Node, Claude or extra browser are needed.
 
@@ -29,12 +33,24 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
   - A topic name appears once per section. Two sections of a tab may list the same name when
     they are different classes under one Uplevel name, like India Low-code and No-code.
 - **Topic first.** A class goes to the Sender of its topic.
-  - If the topic is in more than one tab with **different** Senders (e.g. "Unsupervised
-    Learning" in SwitchUp and ML interview prep), the extension asks those Senders once
-    which tab that class belongs to, and remembers it for everyone.
-  - The same goes for two sections of one tab: the choice is then "Tab › Section", e.g.
-    "India - Transformative GenAI › Low-code".
-  - If every place has the same Sender, nothing is asked.
+  - If every place that lists the topic has the same Sender, that's it.
+  - If the topic is in more than one program with **different** Senders (e.g. "RAG Powered
+    Knowledge Agents" in Agentic, India GenAI and FDE), **each learner goes to the Sender of
+    their own program**. The team sheet's **Cohorts** tab says which program a cohort belongs
+    to ("Forward Deployed Engineering" → FDE, "Transformative GenAI For EMs" → India Low-code…).
+    The extension looks, in order, at:
+    1. the learner's cohorts that the class was held for (the cohort they attended through),
+    2. the cohorts the class was held for,
+    3. all of the learner's cohorts.
+    A more specific cohort wins over a membership (India "+ Interview Lab" or EdgeUp plus the
+    learner's own track). So the same class taught to Agentic in December and FDE in January,
+    or to a mix in one session, reaches the right Sender every time.
+  - Question 600 shows only one of each learner's cohorts (any one, often an old one) and not
+    the class's, so with it only step 3 applies, on that one cohort.
+  - Only when that doesn't settle it (a cohort not in the Cohorts tab, or a learner in two
+    programs that both teach the topic) does the session wait on the **Decisions**
+    page. Anyone can pick; the pick covers that session (class + date) only. A pick is a
+    program tab, or "Tab › Section" such as "India - Transformative GenAI › Low-code".
 - **Topics in no tab.** Every topic rated in a run is checked, low ratings or not. One that
   isn't in any tab (by its name or an Also matches name) is added once to the **Unplaced
   topics** tab and shown on Overview and in Settings, so the team can place it.
@@ -53,7 +69,7 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
 | What | Where |
 |---|---|
 | Your topics, Senders, CC lists | Class Feedback Follow-up → Topics, or directly in the sheet. Both are logged in the Change log tab |
-| Team email template, limits, lookback days | The sheet's **Settings** tab (`subject`, `body`, `overall_below`, `any_question_at_or_below`, `lookback_days`) |
+| Team email template, limits, lookback days, ratings question | The sheet's **Settings** tab (`subject`, `body`, `overall_below`, `any_question_at_or_below`, `lookback_days`, `metabase_question`) |
 | Your own version of the email, your sign-off name | Class Feedback Follow-up → Email |
 | Drafts or send automatically (your emails only) | Class Feedback Follow-up → Settings → How emails go out |
 | Turn automatic runs off | Class Feedback Follow-up → Settings → Schedule |
@@ -68,7 +84,9 @@ everything that differs from the new list, including topics someone removed, so 
 list before clicking Update.
 
 Template placeholders: `{first_name}` `{full_name}` `{class_name}` `{class_date}` `{topic}`
-`{low_areas}` `{sender_name}`.
+`{instructor}` `{low_areas}` `{sender_name}`. The team's default email is the Curriculum
+Development follow-up; anyone can switch to their own version on the Email page. A sheet still
+holding the earlier default email, unedited, gets the current one on its next load.
 
 ## Privacy
 

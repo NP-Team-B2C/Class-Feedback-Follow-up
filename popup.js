@@ -9,7 +9,7 @@ function attention(s) {
     const r = s.lastRun;
     const items = [];
     if (!s.google || !s.sheetId) items.push({ icon: 'sliders', kind: 'warn', title: 'Finish setup', sub: 'Connect Google and add the team sheet', go: 'overview' });
-    if (r && r.pendingDecisions && r.pendingDecisions.forMe) items.push({ icon: 'signpost', kind: 'warn', title: `${plural(r.pendingDecisions.forMe, 'class', 'classes')} ${r.pendingDecisions.forMe === 1 ? 'needs' : 'need'} you to pick a program`, go: 'decisions' });
+    if (r && r.pendingDecisions && r.pendingDecisions.forMe) items.push({ icon: 'signpost', kind: 'warn', title: `${plural(r.pendingDecisions.forMe, 'class session')} ${r.pendingDecisions.forMe === 1 ? 'needs' : 'need'} you to pick a program`, go: 'decisions' });
     if (r && r.noSender && r.noSender.length) items.push({ icon: 'userPlus', kind: 'warn', title: `${plural(r.noSender.length, 'topic')} with low ratings ${r.noSender.length === 1 ? 'has' : 'have'} no Sender`, go: 'topics' });
     if (r && !r.error && r.failed && r.failed.length) items.push({ icon: 'alert', kind: 'bad', title: `${plural(r.failed.length, 'email')} failed last run`, go: 'activity' });
     return items;

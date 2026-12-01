@@ -1,5 +1,5 @@
 import { kypDate } from '../lib/topic-sync.js';
-import { GOOGLE_CLIENT_ID, METABASE_URL, UPLEVEL_URL } from '../lib/config.js';
+import { GOOGLE_CLIENT_ID, METABASE_URL, UPLEVEL_URL, TEAM_QUESTION_ID } from '../lib/config.js';
 import { html, icon, avatar, nameOf, toast, whenLong, relative, plural, segmented, getTheme, setTheme } from './kit.js';
 
 function siteRow(name, glyph, hue, status, url) {
@@ -36,6 +36,25 @@ function topicListRow(ctx) {
             <div class="row-sub">${[u.fresh ? plural(u.fresh, 'new topic') : '', u.renamed ? `${u.renamed} renamed` : '', u.moved ? `${u.moved} moved to their own section` : '', u.linked ? `${plural(u.linked, 'topic')} linked to more Uplevel names` : '', u.retired ? `${u.retired} to move to Older curriculum` : ''].filter(Boolean).join(', ')} in ${plural(u.tabs.length, 'tab')}${v ? ` · KYPs as of ${v}` : ''}</div></div>
         <button class="btn sm primary" data-action="review-update">Review</button>
     </div>`;
+}
+
+/** Where cohorts come from: every cohort of each learner and class, or question 600's one per learner. */
+function cohortSourceRow(m, last) {
+    const q = Number(m.settings.metabase_question) || TEAM_QUESTION_ID;
+    const ran = last && last.question === q && typeof last.fullCohorts === 'boolean';
+    if (ran && last.fullCohorts) {
+        return html`<div class="row"><div class="row-icon good">${icon('check', 'sm')}</div>
+            <div class="row-main"><div class="row-title">Every cohort of each learner and each class</div>
+                <div class="row-sub">From Metabase question ${q}</div></div></div>`;
+    }
+    if (ran) {
+        return html`<div class="row"><div class="row-icon warn">${icon('alert', 'sm')}</div>
+            <div class="row-main"><div class="row-title">Only one cohort per learner</div>
+                <div class="row-sub">Metabase question ${q} shows one of each learner's cohorts and not the class's, so more sessions wait for a pick. To fix it, set metabase_question in the sheet's Settings tab to ${TEAM_QUESTION_ID}, the team's ratings question.</div></div></div>`;
+    }
+    return html`<div class="row"><div class="row-icon hue-teal">${icon('users', 'sm')}</div>
+        <div class="row-main"><div class="row-title">Ratings come from Metabase question ${q}</div>
+            <div class="row-sub">After the next run this shows whether it lists every cohort of each learner and class.</div></div></div>`;
 }
 
 export function render(ctx) {
@@ -123,6 +142,15 @@ export function render(ctx) {
         </div></div>
 
         ${m ? html`
+        <div class="group-title" id="cohorts">Learner programs</div>
+        <div class="group">${cohortSourceRow(m, s.status.lastRun)}</div>
+        <div class="group">${m.cohorts.rules.length ? m.cohorts.rules.map((r) => html`<div class="row">
+            <div class="row-icon hue-teal">${icon('users', 'sm')}</div>
+            <div class="row-main"><div class="row-title">Cohort name contains “${r.text}”</div>
+                <div class="row-sub">${r.places.join(' · ')}${r.note ? ` — ${r.note}` : ''}</div></div>
+        </div>`) : html`<div class="row"><div class="row-main"><div class="row-title">No cohorts listed</div><div class="row-sub">Every shared class session waits for a pick on the Decisions page.</div></div></div>`}</div>
+        <div class="group-foot">When a topic is in programs with different Senders, each learner goes to the program their cohort matches. Change this in the team sheet's Cohorts tab.</div>
+
         <div class="group-title" id="sheet-health">Team sheet health</div>
         <div class="group">
             ${m.problems.length ? m.problems.slice(0, 25).map((p) => html`<div class="row">

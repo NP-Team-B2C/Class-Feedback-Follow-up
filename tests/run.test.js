@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FakeSheetsApi } from './fake-api.js';
 import { SheetStore } from '../lib/sheet.js';
 import { runOnce, NO_TOPIC_NOTE } from '../lib/run.js';
-import { HEADERS, TAB, COL, QUESTIONS, DEFAULT_SETTINGS } from '../lib/config.js';
+import { HEADERS, TAB, COL, QUESTIONS, DEFAULT_SETTINGS, OLD_DEFAULT_BODIES } from '../lib/config.js';
 
 const ME = { email: 'me@ik.com', name: 'Asha Rao' };
 const NOW = Date.parse('2026-11-30T04:30:00Z'); // Monday 10:00 IST → dates 2026-11-23 .. 2026-11-29
@@ -86,10 +86,12 @@ test('drafts for my topic, CCs the right people, and records it', async () => {
     assert.match(msg, /^Cc: lead@ik\.com, co@ik\.com$/m);
     assert.match(msg, /^Subject: Your feedback on Live Deep Learning I: 3D Athlete Tracking$/m);
     const body = Buffer.from(msg.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
-    assert.match(body, /^Hi Ravi,/);
-    assert.match(body, /on 28 Nov 2026/);
-    assert.match(body, /especially around how relevant the content was and how interactive the session was/);
-    assert.match(body, /Thanks,\r\nAsha Rao/);
+    assert.match(body, /^Hello Ravi,/);
+    assert.match(body, /I’m Asha Rao, from the Curriculum Development Team/);
+    // Question 600 here has no instructor column and the class name no "with …"
+    assert.match(body, /attending the “Deep Learning I” live class with our instructor on November 28, 2026,/);
+    assert.match(body, /• Teaching Skills: /);
+    assert.match(body, /Warm regards,\r\nAsha Rao$/);
     const rows = drafted(api);
     assert.equal(rows.length, 1);
     assert.equal(rows[0][0], '101|2026-11-28|Live Deep Learning I: 3D Athlete Tracking');
@@ -145,6 +147,7 @@ test('a topic in two tabs becomes one pending decision, not repeated, and drafts
     assert.equal(dec[1][2], '');
     assert.equal(dec[1][5], 'IP Domain - ML, SwitchUp');
     assert.equal(dec[1][6], 'ML SwitchUp Sep (1), ML IP Oct (1)');
+    assert.equal(dec[1][7], '2026-11-26', 'the pick is for this session');
 
     const s2 = await run(api, f);
     assert.equal(s2.pendingDecisions.added, 0);
@@ -152,12 +155,74 @@ test('a topic in two tabs becomes one pending decision, not repeated, and drafts
 
     const store = new SheetStore(api, 'sheet1', ME.email);
     await store.load();
-    await store.decide(cls, 'IP Domain - ML', NOW);
+    await store.decide(cls, '2026-11-26', 'IP Domain - ML', NOW);
     const s3 = await run(api, f);
     assert.equal(s3.drafted.length, 1);
     assert.equal(f.drafts.length, 1);
     const log = api.tab(TAB.changes);
     assert.ok(log.some((row) => row[2] === TAB.decisions && row[5] === 'IP Domain - ML' && row[1] === 'me@ik.com'));
+});
+
+test('each learner goes to the Sender of their own program, from their cohort, even in one session', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    const cls = 'Live Unsupervised Learning with Asha';
+    const f = fakes({
+        rowsByDate: { '2026-11-26': [
+            r(501, 'Unsupervised Learning', cls, '2026-11-26', 2, undefined, 'Machine Learning Interview Prep - End-May 2026'),
+            r(502, 'Unsupervised Learning', cls, '2026-11-26', 2, undefined, 'Machine Learning SwitchUp - IND Early-June 2024'),
+        ] },
+        people: { 501: { name: 'Kavya', email: 'kavya@example.com' } },
+    });
+    const s = await run(api, f);
+    assert.equal(s.byCohort, 2);
+    assert.equal(s.pendingDecisions.added, 0, 'nothing to pick');
+    assert.equal(s.drafted.length, 1, 'my program (IP Domain - ML) learner is drafted by me');
+    assert.equal(f.lookups.join(), '501');
+    assert.equal(s.others, 1, 'the SwitchUp learner is for the SwitchUp Sender');
+    // The Cohorts tab was created with the starting rows for tabs this sheet has
+    const co = api.tab(TAB.cohorts);
+    assert.deepEqual(co[0], HEADERS[TAB.cohorts]);
+    assert.ok(co.some((row) => row[0] === 'Machine Learning SwitchUp' && row[1] === 'SwitchUp'));
+    assert.ok(!co.some((row) => /FDE|Agentic/.test(row[1])), 'no rows for programs this sheet has no tab for');
+});
+
+test('a pick covers one session: the same class on another day is asked again', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    const cls = 'Live Unsupervised Learning: Fraud Detection for Airbnb';
+    const f = fakes({
+        rowsByDate: {
+            '2026-11-24': [r(601, 'Unsupervised Learning', cls, '2026-11-24', 2, undefined, 'Mid-July 2020')],
+            '2026-11-27': [r(602, 'Unsupervised Learning', cls, '2026-11-27', 2, undefined, 'Mid-July 2020')],
+        },
+        people: { 601: { name: 'Om', email: 'om@example.com' }, 602: { name: 'Ria', email: 'ria@example.com' } },
+    });
+    const s1 = await run(api, f);
+    assert.equal(s1.pendingDecisions.added, 2);
+    const store = new SheetStore(api, 'sheet1', ME.email);
+    await store.load();
+    await store.decide(cls, '2026-11-24', 'IP Domain - ML', NOW);
+    const s2 = await run(api, f);
+    assert.equal(s2.drafted.length, 1);
+    assert.equal(s2.drafted[0].date, '2026-11-24');
+    assert.equal(s2.pendingDecisions.waiting, 1, 'the 27 Nov session still waits');
+});
+
+test('an older pick without a date still covers every session of the class', async () => {
+    const sheet = teamSheet();
+    const cls = 'Live Unsupervised Learning: Fraud Detection for Airbnb';
+    sheet[TAB.decisions].push([cls, 'Unsupervised Learning', 'IP Domain - ML', 'lead@ik.com', '2026-11-01T00:00:00Z', '', '']);
+    const api = new FakeSheetsApi(sheet);
+    const f = fakes({
+        rowsByDate: {
+            '2026-11-24': [r(701, 'Unsupervised Learning', cls, '2026-11-24', 2, undefined, 'Mid-July 2020')],
+            '2026-11-27': [r(702, 'Unsupervised Learning', cls, '2026-11-27', 2, undefined, 'Mid-July 2020')],
+        },
+        people: { 701: { name: 'Om', email: 'om@example.com' }, 702: { name: 'Ria', email: 'ria@example.com' } },
+    });
+    const s = await run(api, f);
+    assert.equal(s.drafted.length, 2);
+    assert.equal(s.pendingDecisions.added, 0);
+    assert.equal(api.tab(TAB.decisions)[0][7], 'Class date', 'older sheets get the new header');
 });
 
 test('an unknown topic is added to Unplaced once', async () => {
@@ -382,4 +447,70 @@ test('draft is the default mode', async () => {
     assert.equal(s.mode, 'draft');
     assert.equal(f.sent.length, 0);
     assert.equal(f.drafts.length, 1);
+});
+
+test("the team's ratings question: its number from Settings, every cohort of learner and class; instructor from the class name", async () => {
+    const sheet = teamSheet();
+    sheet['Agentic - Pro-code'] = [HEADERS.program, ['Core', 'All topics', 'us@ik.com', ''], ['Core', 'Shared Topic', '', '']];
+    sheet.FDE = [HEADERS.program, ['Core', 'All topics', 'me@ik.com', 'lead@ik.com'], ['Core', 'Shared Topic', '', '']];
+    sheet[TAB.cohorts] = [HEADERS[TAB.cohorts], ['Forward Deployed Engineering', 'FDE', ''], ['Applied Agentic AI', 'Agentic - Pro-code', '']];
+    sheet[TAB.settings].push(['metabase_question', '1234']);
+    const api = new FakeSheetsApi(sheet);
+    // As the team's SQL names them: no "?" at the end (Metabase reads "?" as a parameter)
+    // Its instructor column is encrypted in Uplevel, so it must never reach the email
+    const cols = [...COLS.map((c) => c.replace(/\?$/, '')), 'instructor', COL.learnerCohorts, COL.classCohorts];
+    assert.ok(cols.some((c) => c === 'Was the session interactive'));
+    const FDE = 'Forward Deployed Engineering - Mid-November 2026';
+    const US = 'Applied Agentic AI for SWEs - Early-November 2026';
+    const ENCRYPTED = 'gAAAAABpQ7xk2Rw9TfLmNc0vZ1s gAAAAABpQ7xkYh3PqUe8WbJr4tA';
+    const row = (id, learner) => [...r(id, 'Shared Topic', 'Live Shared Topic Class with Sam Lee', '2026-11-28', 2.6, [3, 3, 2, 3, 2], learner.split(' | ')[0]),
+        ENCRYPTED, learner, `${US} | ${FDE}`];
+    const asked = [];
+    const f = fakes({ people: { 7: { name: 'Meera N', email: 'meera@example.com' }, 8: { name: 'Raj', email: 'raj@example.com' } } });
+    f.metabase.fetchDay = async (date, q) => {
+        asked.push(q);
+        return { cols, rows: date === '2026-11-28' ? [row(7, `EdgeUp LevelUp Cohort | ${FDE}`), row(8, `EdgeUp StepUp Cohort | ${US}`)] : [], truncated: false };
+    };
+    const s = await run(api, f);
+    assert.equal(s.error, null);
+    assert.ok(asked.every((q) => q === 1234), 'reads the question set in Settings');
+    assert.equal(s.question, 1234);
+    assert.equal(s.fullCohorts, true);
+    assert.equal(s.byCohort, 2);
+    assert.equal(s.others, 1, 'the Agentic learner went to the Agentic Sender');
+    assert.equal(f.drafts.length, 1, 'only the FDE learner is mine');
+    assert.match(f.drafts[0], /^To: meera@example\.com$/m);
+    const body = Buffer.from(f.drafts[0].split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+    assert.match(body, /the “Shared Topic” live class with Sam Lee on November 28, 2026/);
+    assert.ok(!body.includes('gAAAA'), 'the encrypted instructor column is ignored');
+    assert.equal(api.tab(TAB.decisions).length, 1, 'nothing waits for a pick');
+});
+
+test('an older sheet gets the current default email (unless the team edited it) and the new settings rows', async () => {
+    const sheet = teamSheet();
+    sheet[TAB.settings].push(['body', OLD_DEFAULT_BODIES[0].replace(/\n/g, '\r\n')], ['subject', 'Your feedback on {class_name}']);
+    const api = new FakeSheetsApi(sheet);
+    const m = await new SheetStore(api, 'sheet1', ME.email).load();
+    assert.equal(m.settings.body, DEFAULT_SETTINGS.body);
+    const rows = api.tab(TAB.settings);
+    assert.equal(rows.find((x) => x[0] === 'body')[1], DEFAULT_SETTINGS.body);
+    assert.equal(rows.find((x) => x[0] === 'metabase_question')[1], '2680', "the team's question by default");
+    assert.equal(rows.filter((x) => x[0] === 'lookback_days').length, 1, 'existing settings are not added again');
+    assert.match(api.tab(TAB.changes).slice(1).map((x) => x[3]).join(), /body/);
+    // Loading again changes nothing
+    const n = api.calls.length;
+    await new SheetStore(api, 'sheet1', ME.email).load();
+    assert.ok(!api.calls.slice(n).some((c) => c[0] === 'append' || c[0] === 'updateValues'));
+
+    const edited = teamSheet();
+    edited[TAB.settings].push(['body', 'Hi {first_name}, our own words']);
+    const api2 = new FakeSheetsApi(edited);
+    assert.equal((await new SheetStore(api2, 'sheet1', ME.email).load()).settings.body, 'Hi {first_name}, our own words');
+});
+
+test('Settings: a key listed twice counts once, the first row', async () => {
+    const sheet = teamSheet();
+    sheet[TAB.settings].push(['lookback_days', '3']);
+    const m = await new SheetStore(new FakeSheetsApi(sheet), 'sheet1', ME.email).load();
+    assert.equal(m.settings.lookback_days, 7);
 });

@@ -1,5 +1,5 @@
 import { normKey } from '../lib/text.js';
-import { html, icon, person, nobody, openLayer, relative, plural, nameOf } from './kit.js';
+import { html, icon, person, nobody, openLayer, relative, plural, nameOf, dateShort } from './kit.js';
 import { needsSetup } from './page-overview.js';
 
 /** "ML SwitchUp Sep (12), ML IP Oct (3)" → [{name, n}] */
@@ -14,7 +14,7 @@ function choiceButtons(ctx, d, current) {
     const me = ctx.me();
     return html`<div class="choices">${ctx.d.candidates(d).map((tab) => {
         const sender = ctx.d.senderOf(tab, d.topic);
-        return html`<button class="choice ${normKey(tab) === normKey(current || '') ? 'current' : ''}" data-action="decide" data-x="${tab}" data-class="${d.className}" data-tab="${tab}">
+        return html`<button class="choice ${normKey(tab) === normKey(current || '') ? 'current' : ''}" data-action="decide" data-x="${tab}" data-class="${d.className}" data-date="${d.date || ''}" data-tab="${tab}">
             <span class="choice-name">${tab}</span>
             ${sender ? person(sender, { me }) : nobody('No Sender yet')}
         </button>`;
@@ -30,7 +30,7 @@ export function render(ctx) {
     return html`<div class="page" style="max-width:900px">
         <header class="page-head"><div>
             <h1 class="title">Decisions</h1>
-            <p class="subtitle">Some topics are taught in more than one program, like Unsupervised Learning in SwitchUp and ML interview prep, or India Low-code and No-code, which share topic names. Say once which program a class belongs to, and every future session follows it.</p>
+            <p class="subtitle">When a topic is taught in more than one program, each learner goes to the Sender of their own program, from the Cohorts tab in the team sheet. A class session shows up here only when that doesn't settle it, for instance a cohort that isn't listed there. A pick covers that one session; anyone can make it.</p>
         </div></header>
 
         ${mineFirst.length ? mineFirst.map((d) => {
@@ -42,16 +42,17 @@ export function render(ctx) {
                     <span class="faint small">Topic · ${d.topic}</span>
                 </div>
                 <h3 class="decision-title">${d.className}</h3>
+                <div class="small muted">${d.date ? `Session on ${dateShort(d.date)}` : 'Every session of this class'}</div>
                 ${d.tab ? html`<div class="small muted" style="margin-top:4px">Was assigned to ${d.tab}. The topic list has changed since, so that no longer says who gets these ratings.</div>` : ''}
                 ${cs.length ? html`<div class="row-flex small muted" style="margin:6px 0 4px">Learners came from
                     ${cs.map((c) => html`<span class="pill">${c.name}${c.n != null ? html`<span class="faint">· ${c.n}</span>` : ''}</span>`)}</div>` : ''}
-                <div class="label" style="margin-top:14px">Which program is this class part of?</div>
+                <div class="label" style="margin-top:14px">Which program is this session part of?</div>
                 ${choiceButtons(ctx, d, '')}
             </article>`;
         }) : html`<div class="card"><div class="empty">
             <div class="empty-glyph">${icon('check')}</div>
             <h3>Nothing to decide</h3>
-            <p>When a class's topic is in more than one program with different Senders, it shows up here.</p>
+            <p>A class session shows up here when its learners' cohorts don't say which program it belongs to.</p>
         </div></div>`}
 
         <div class="section-label">Decided ${decided.length ? html`<span class="faint">· ${plural(decided.length, 'class', 'classes')}</span>` : ''}</div>
@@ -59,32 +60,32 @@ export function render(ctx) {
             <div class="row">
                 <div class="row-main">
                     <div class="row-title">${d.className}</div>
-                    <div class="row-sub">${d.topic ? `${d.topic} · ` : ''}${d.decidedBy ? html`decided by ${d.decidedBy.toLowerCase() === me ? 'you' : nameOf(d.decidedBy)}` : ''}${d.decidedAt && !Number.isNaN(Date.parse(d.decidedAt)) ? ` ${relative(Date.parse(d.decidedAt))}` : ''}</div>
+                    <div class="row-sub">${d.date ? `${dateShort(d.date)} · ` : 'Every session · '}${d.topic ? `${d.topic} · ` : ''}${d.decidedBy ? html`decided by ${d.decidedBy.toLowerCase() === me ? 'you' : nameOf(d.decidedBy)}` : ''}${d.decidedAt && !Number.isNaN(Date.parse(d.decidedAt)) ? ` ${relative(Date.parse(d.decidedAt))}` : ''}</div>
                 </div>
                 <span class="pill accent">${d.tab}</span>
-                <button class="btn sm quiet" data-action="change-decision" data-class="${d.className}">Change</button>
+                <button class="btn sm quiet" data-action="change-decision" data-class="${d.className}" data-date="${d.date || ''}">Change</button>
             </div>`)}</div></section>` : html`<div class="card muted small">None yet.</div>`}
     </div>`;
 }
 
 export function actions(ctx) {
     return {
-        decide: (el) => ctx.ops.decide(el.dataset.class, el.dataset.tab),
+        decide: (el) => ctx.ops.decide(el.dataset.class, el.dataset.date || '', el.dataset.tab),
         'change-decision': (el) => {
-            const d = ctx.state.model.decisions.list.find((x) => x.className === el.dataset.class);
+            const d = ctx.state.model.decisions.list.find((x) => x.className === el.dataset.class && (x.date || '') === (el.dataset.date || ''));
             if (!d) return;
             const known = ctx.d.candidates(d);
             const withCandidates = { ...d, candidates: (known.length > 1 ? known : ctx.state.model.programTabs).join(', ') };
             const { box, close } = openLayer(html`
-                <h2 class="dialog-title">Which program is this class part of?</h2>
-                <p class="dialog-text">${d.className}</p>
+                <h2 class="dialog-title">Which program is this session part of?</h2>
+                <p class="dialog-text">${d.className}${d.date ? ` · ${dateShort(d.date)}` : ''}</p>
                 ${choiceButtons(ctx, withCandidates, d.tab)}
                 <div class="dialog-actions" style="margin-top:18px"><button class="btn" data-x="cancel">Cancel</button></div>`, { kind: 'dialog wide' });
             box.addEventListener('click', async (e) => {
                 const b = e.target.closest('[data-x]');
                 if (!b) return;
                 close();
-                if (b.dataset.x !== 'cancel' && b.dataset.tab && b.dataset.tab !== d.tab) await ctx.ops.decide(d.className, b.dataset.tab);
+                if (b.dataset.x !== 'cancel' && b.dataset.tab && b.dataset.tab !== d.tab) await ctx.ops.decide(d.className, d.date || '', b.dataset.tab);
             });
         },
     };

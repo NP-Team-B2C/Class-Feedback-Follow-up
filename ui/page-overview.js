@@ -87,8 +87,8 @@ function attentionItems(ctx) {
     const r = ctx.state.status.lastRun;
     const m = ctx.state.model;
     const items = [];
-    if (d.pendingForMe.length) items.push({ icon: 'signpost', kind: 'warn', title: `${plural(d.pendingForMe.length, 'class', 'classes')} ${d.pendingForMe.length === 1 ? 'needs' : 'need'} you to pick a program`, sub: 'Their topic is taught in more than one program', go: 'decisions' });
-    else if (d.pending.length) items.push({ icon: 'signpost', kind: 'hue-indigo', title: `${plural(d.pending.length, 'class', 'classes')} waiting for a program`, sub: 'Their Senders are asked first, but anyone can pick', go: 'decisions' });
+    if (d.pendingForMe.length) items.push({ icon: 'signpost', kind: 'warn', title: `${plural(d.pendingForMe.length, 'class session')} ${d.pendingForMe.length === 1 ? 'needs' : 'need'} you to pick a program`, sub: "Their learners' cohorts don't say which program", go: 'decisions' });
+    else if (d.pending.length) items.push({ icon: 'signpost', kind: 'hue-indigo', title: `${plural(d.pending.length, 'class session')} waiting for a program`, sub: 'Their Senders are asked first, but anyone can pick', go: 'decisions' });
     if (r && r.noSender && r.noSender.length) {
         const names = r.noSender.slice(0, 3).map((x) => x.topic).join(', ') + (r.noSender.length > 3 ? '…' : '');
         items.push({ icon: 'userPlus', kind: 'warn', title: `${plural(r.noSender.length, 'topic')} had low ratings but no Sender`, sub: names, go: 'topics', filter: 'open' });
