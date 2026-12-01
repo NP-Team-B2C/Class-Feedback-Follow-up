@@ -18,12 +18,12 @@ import * as settings from './ui/page-settings.js';
 
 const PAGES = { overview, topics, decisions, activity, email, settings };
 const NAV = [
-    ['overview', 'Overview', 'home'],
-    ['topics', 'Topics', 'tag'],
-    ['decisions', 'Decisions', 'signpost'],
-    ['activity', 'Activity', 'clock'],
-    ['email', 'Email', 'mail'],
-    ['settings', 'Settings', 'sliders'],
+    ['overview', 'Overview', 'home', 'hue-blue'],
+    ['topics', 'Topics', 'tag', 'hue-violet'],
+    ['decisions', 'Decisions', 'signpost', 'hue-orange'],
+    ['activity', 'Activity', 'clock', 'hue-teal'],
+    ['email', 'Email', 'mail', 'hue-pink'],
+    ['settings', 'Settings', 'sliders', 'hue-graphite'],
 ];
 const $ = (id) => document.getElementById(id);
 const local = (keys) => chrome.storage.local.get(keys);
@@ -128,7 +128,7 @@ function routeFromHash() {
 
 function renderSidebar() {
     const d = derived || derive();
-    mount($('nav'), NAV.map(([r, label, ic]) => {
+    mount($('nav'), NAV.map(([r, label, ic, hue]) => {
         let badge = '';
         if (r === 'decisions') {
             if (d.pendingForMe.length) badge = html`<span class="badge alert" title="Waiting for you">${d.pendingForMe.length}</span>`;
@@ -136,7 +136,7 @@ function renderSidebar() {
         }
         if (r === 'activity' && d.diffs.length) badge = html`<span class="badge accent" title="Changes to your topics">${d.diffs.length}</span>`;
         if (r === 'settings' && !ctx.ready() && !state.loading) badge = html`<span class="nav-dot" title="Setup not finished"></span>`;
-        return html`<a href="#${r}" class="${state.route === r ? 'active' : ''}" title="${label}" aria-current="${state.route === r ? 'page' : 'false'}">${icon(ic)}<span class="lbl">${label}</span>${badge}</a>`;
+        return html`<a href="#${r}" class="${state.route === r ? 'active' : ''}" title="${label}" aria-current="${state.route === r ? 'page' : 'false'}"><span class="nav-tile ${hue}">${icon(ic)}</span><span class="lbl">${label}</span>${badge}</a>`;
     }));
     const me = state.me;
     const send = state.personal.mode === 'send';

@@ -51,6 +51,11 @@ const P = {
     sparkle: '<path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7L4.5 11 10.1 9z"/>',
     copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
     logout: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 16.5 5.5 12 10 7.5M5.5 12H15"/>',
+    star: '<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
+    skip: '<path d="m4.5 6 7 6-7 6z"/><path d="m12.5 6 7 6-7 6z"/>',
+    sun: '<circle cx="12" cy="12" r="3.8"/><path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5 7 7M17 17l1.5 1.5M5.5 18.5 7 17M17 7l1.5-1.5"/>',
+    moon: '<path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/>',
+    monitor: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>',
     layers: '<path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5"/><path d="m3.5 16 8.5 4.5 8.5-4.5"/>',
 };
 export const icon = (name, cls = '') => raw(`<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`);
@@ -73,6 +78,29 @@ export function hueOf(email) {
     for (const c of String(email || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     return HUES[h % HUES.length];
 }
+/** A program tab's colour (a hue-* class), the same on every page. Related tabs share one. */
+export function tabHue(name) {
+    const n = String(name || '').toLowerCase();
+    const families = [['dsa', 'blue'], ['system design', 'indigo'], ['careers', 'graphite'], ['ip domain', 'teal'],
+        ['agentic', 'violet'], ['india', 'orange'], ['fde', 'green'], ['switchup', 'pink']];
+    const hit = families.find(([p]) => n.startsWith(p));
+    if (hit) return `hue-${hit[1]}`;
+    const all = ['blue', 'indigo', 'violet', 'pink', 'orange', 'teal', 'green'];
+    let h = 0;
+    for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return `hue-${all[h % all.length]}`;
+}
+
+/** Appearance: 'system' | 'light' | 'dark'. Kept in localStorage so theme.js can apply it before the page draws. */
+export function getTheme() {
+    try { return localStorage.getItem('theme') || 'system'; } catch (e) { return 'system'; }
+}
+export function setTheme(t) {
+    try { if (t === 'light' || t === 'dark') localStorage.setItem('theme', t); else localStorage.removeItem('theme'); } catch (e) { /* ignore */ }
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    else delete document.documentElement.dataset.theme;
+}
+
 export const avatar = (email, size = 20) => html`<span class="avatar" style="--h:${hueOf(email)};--s:${size}px" aria-hidden="true">${initials(email)}</span>`;
 /** A person chip. opts: {me (my email), kind: 'inherited'|'', label} */
 export function person(email, { me = '', kind = '', label = '' } = {}) {

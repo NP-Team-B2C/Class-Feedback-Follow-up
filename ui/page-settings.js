@@ -1,12 +1,12 @@
 import { kypDate } from '../lib/topic-sync.js';
 import { GOOGLE_CLIENT_ID, METABASE_URL, UPLEVEL_URL } from '../lib/config.js';
-import { html, icon, avatar, nameOf, toast, whenLong, relative, plural } from './kit.js';
+import { html, icon, avatar, nameOf, toast, whenLong, relative, plural, segmented, getTheme, setTheme } from './kit.js';
 
-function siteRow(name, glyph, status, url) {
+function siteRow(name, glyph, hue, status, url) {
     const text = status === 'ok' ? 'Signed in' : status === 'no' ? 'Not signed in' : 'Not checked yet';
     const dot = status === 'ok' ? 'good' : status === 'no' ? 'bad' : '';
     return html`<div class="row">
-        <div class="row-icon gray">${icon(glyph, 'sm')}</div>
+        <div class="row-icon ${hue}">${icon(glyph, 'sm')}</div>
         <div class="row-main"><div class="row-title">${name}</div><div class="row-sub row-flex" style="gap:6px"><span class="dot ${dot}"></span>${text}</div></div>
         ${status === 'no' ? html`<a class="btn sm" href="${url}" target="_blank">${icon('external', 'xs')} Sign in</a>` : ''}
     </div>`;
@@ -31,7 +31,7 @@ function topicListRow(ctx) {
         </div>`;
     }
     return html`<div class="row">
-        <div class="row-icon">${icon('sparkle', 'sm')}</div>
+        <div class="row-icon hue-violet">${icon('sparkle', 'sm')}</div>
         <div class="row-main"><div class="row-title">New topics from the latest KYPs</div>
             <div class="row-sub">${[u.fresh ? plural(u.fresh, 'new topic') : '', u.renamed ? `${u.renamed} renamed` : '', u.moved ? `${u.moved} moved to their own section` : '', u.linked ? `${plural(u.linked, 'topic')} linked to more Uplevel names` : '', u.retired ? `${u.retired} to move to Older curriculum` : ''].filter(Boolean).join(', ')} in ${plural(u.tabs.length, 'tab')}${v ? ` · KYPs as of ${v}` : ''}</div></div>
         <button class="btn sm primary" data-action="review-update">Review</button>
@@ -45,6 +45,7 @@ export function render(ctx) {
     const send = s.personal.mode === 'send';
     const next = s.status.nextRun;
     const redirect = `https://${chrome.runtime.id}.chromiumapp.org/`;
+    const theme = getTheme();
     return html`<div class="page" style="max-width:780px">
         <header class="page-head"><div>
             <h1 class="title">Settings</h1>
@@ -84,7 +85,7 @@ export function render(ctx) {
             </div></div>
             ${m && s.seed ? topicListRow(ctx) : ''}
             <div class="row">
-                <div class="row-icon gray">${icon('sparkle', 'sm')}</div>
+                <div class="row-icon hue-violet">${icon('sparkle', 'sm')}</div>
                 <div class="row-main"><div class="row-title">Setting up for the team?</div>
                     <div class="row-sub">Create the sheet with every program tab and topic filled in. Only one person does this, once.</div></div>
                 <button class="btn sm" data-action="create-sheet" ${me ? '' : 'disabled'}>Create team sheet</button>
@@ -93,8 +94,8 @@ export function render(ctx) {
 
         <div class="group-title">Metabase and Uplevel</div>
         <div class="group">
-            ${siteRow('Metabase', 'database', s.sites.metabase, METABASE_URL)}
-            ${siteRow('Uplevel', 'graduation', s.sites.uplevel, UPLEVEL_URL)}
+            ${siteRow('Metabase', 'database', 'hue-indigo', s.sites.metabase, METABASE_URL)}
+            ${siteRow('Uplevel', 'graduation', 'hue-teal', s.sites.uplevel, UPLEVEL_URL)}
         </div>
         <div class="group-foot row-flex">The extension uses your logins in this Chrome. <button class="btn plain sm" data-action="check-sites">${icon('refresh', 'xs')} Check now</button></div>
 
@@ -107,12 +108,19 @@ export function render(ctx) {
 
         <div class="group-title">Schedule</div>
         <div class="group"><div class="row">
-            <div class="row-icon">${icon('calendar', 'sm')}</div>
+            <div class="row-icon hue-orange">${icon('calendar', 'sm')}</div>
             <div class="row-main"><div class="row-title">Run automatically</div>
                 <div class="row-sub">Mondays 10:00 and Fridays 12:00, India time${s.autoRun && next ? ` · next ${whenLong(next)} (${relative(next)})` : ''}</div></div>
             <label class="switch"><input type="checkbox" data-change="auto-run" ${s.autoRun ? 'checked' : ''} aria-label="Run automatically"><span></span></label>
         </div></div>
         <div class="group-foot">Chrome needs to be open. If it was closed at that time, the run happens when Chrome next opens.</div>
+
+        <div class="group-title">Appearance</div>
+        <div class="group"><div class="row">
+            <div class="row-icon hue-blue">${icon(theme === 'dark' ? 'moon' : theme === 'light' ? 'sun' : 'monitor', 'sm')}</div>
+            <div class="row-main"><div class="row-title">Theme</div><div class="row-sub">System follows your computer's light or dark setting</div></div>
+            ${segmented('theme', [{ value: 'system', label: 'System', icon: 'monitor' }, { value: 'light', label: 'Light', icon: 'sun' }, { value: 'dark', label: 'Dark', icon: 'moon' }], theme)}
+        </div></div>
 
         ${m ? html`
         <div class="group-title" id="sheet-health">Team sheet health</div>
@@ -125,7 +133,7 @@ export function render(ctx) {
         ${ctx.d.unplaced.length ? html`
             <div class="group-title" id="unplaced">Topics not in any tab</div>
             <div class="group">${ctx.d.unplaced.map((u) => html`<div class="row">
-                <div class="row-icon ${u.low ? 'warn' : 'gray'}">${icon('layers', 'sm')}</div>
+                <div class="row-icon ${u.low ? 'warn' : 'hue-indigo'}">${icon('layers', 'sm')}</div>
                 <div class="row-main"><div class="row-title">${u.topic}</div>
                     <div class="row-sub">${[u.firstSeen && u.firstSeen !== 'setup' ? `First seen ${u.firstSeen}` : '', u.exampleClass, u.cohorts, u.note].filter(Boolean).join(' · ') || 'Seen in a recent class'}</div></div>
                 ${u.low ? html`<span class="pill warn" title="Low ratings in the last run. Nobody was emailed.">${plural(u.low, 'low rating')}</span>` : ''}
@@ -150,6 +158,7 @@ export function actions(ctx) {
         'check-sites': (el) => ctx.ops.checkSites(el),
         'set-mode': (el) => ctx.ops.setMode(el.dataset.mode),
         'change:auto-run': (el) => ctx.ops.setAutoRun(el.checked),
+        'seg:theme': (value) => { setTheme(value); ctx.render(); },
         copy: async (el) => { await navigator.clipboard.writeText(el.dataset.text); toast('Copied'); },
     };
 }

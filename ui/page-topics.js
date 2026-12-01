@@ -1,7 +1,7 @@
 import { ALL_TOPICS } from '../lib/config.js';
 import { normKey, isEmail, splitEmails } from '../lib/text.js';
 import { OLDER, addedKinds, kypDate } from '../lib/topic-sync.js';
-import { html, mount, icon, avatar, person, people, nobody, segmented, openLayer, confirmDialog, nameOf, plural } from './kit.js';
+import { html, mount, icon, avatar, person, people, nobody, segmented, openLayer, confirmDialog, nameOf, plural, tabHue } from './kit.js';
 import { needsSetup } from './page-overview.js';
 
 // ---------- Tab groups ----------
@@ -66,7 +66,7 @@ const colHead = html`<div class="topic-row head" aria-hidden="true"><div>Topic</
 
 function sectionCard(t, section, entries, total, me) {
     const d = t.defaults.get(section);
-    return html`<section class="card flush section-card">
+    return html`<section class="card flush section-card ${tabHue(t.name)}">
         <div class="section-head">
             <div class="section-name">${section}</div>
             <span class="faint small">${plural(total, 'topic')}</span>
@@ -150,7 +150,7 @@ function tabView(ctx, t) {
     return html`
         <div class="topic-head">
             <div>
-                <h2>${t.name}</h2>
+                <h2 class="${tabHue(t.name)}"><span class="tab-dot"></span>${t.name}</h2>
                 <div class="small muted" style="margin-top:3px">${plural(t.entries.length, 'topic')} · ${open ? html`<span class="text-warn">${open} without a Sender</span>` : 'all have a Sender'}${mine ? ` · you're on ${mine}` : ''}</div>
             </div>
             <div class="row-flex">
@@ -175,7 +175,7 @@ function searchView(ctx, q) {
             <div><h2>Results</h2><div class="small muted" style="margin-top:3px">${plural(n, 'topic')} matching “${q}” in ${plural(hits.length, 'tab')}</div></div>
             ${segmented('topic-filter', [{ value: 'all', label: 'All' }, { value: 'mine', label: 'Mine' }, { value: 'open', label: 'No Sender' }], f)}
         </div>
-        ${hits.length ? hits.map(({ t, rows }) => html`<section class="card flush section-card">
+        ${hits.length ? hits.map(({ t, rows }) => html`<section class="card flush section-card ${tabHue(t.name)}">
             <div class="section-head"><div class="section-name">${t.name}</div><span class="faint small">${plural(rows.length, 'match', 'matches')}</span></div>
             ${colHead}${rows.map((e) => topicRow(e, me, true))}
         </section>`) : html`<div class="card"><div class="empty"><div class="empty-glyph gray">${icon('search')}</div><h3>No topics found</h3><p>Try part of the name, like “graph” or “agent”.</p></div></div>`}`;
@@ -211,8 +211,8 @@ export function render(ctx) {
             <nav class="card tablist" aria-label="Program tabs">
                 ${groups.map((g) => html`<div class="tablist-group">${g.name}</div>${g.items.map((it) => {
                     const st = stats(it.name);
-                    return html`<button class="tab-item ${!q && it.name === ts.tab ? 'on' : ''}" data-action="pick-tab" data-tab="${it.name}" title="${it.name}">
-                        <span class="name">${it.label}</span>
+                    return html`<button class="tab-item ${tabHue(it.name)} ${!q && it.name === ts.tab ? 'on' : ''}" data-action="pick-tab" data-tab="${it.name}" title="${it.name}">
+                        <span class="tab-dot"></span><span class="name">${it.label}</span>
                         ${st.mine ? html`<span class="badge" title="Topics you're on">${st.mine}</span>` : st.open ? html`<span class="open-dot" title="${st.open} without a Sender"></span>` : ''}
                     </button>`;
                 })}`)}

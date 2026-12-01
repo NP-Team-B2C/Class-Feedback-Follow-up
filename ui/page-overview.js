@@ -1,5 +1,5 @@
 import { METABASE_URL, UPLEVEL_URL } from '../lib/config.js';
-import { html, icon, whenLong, whenShort, dateShort, relative, greeting, firstWord, nameOf, plural } from './kit.js';
+import { html, icon, whenLong, whenShort, dateShort, relative, greeting, firstWord, nameOf, plural, tabHue } from './kit.js';
 
 export function loadingPage() {
     return html`<div class="page"><div class="loading"><div class="spinner"></div></div></div>`;
@@ -47,8 +47,8 @@ export function runBlock(ctx) {
 
 // ---------- Last run ----------
 
-const stat = (label, value, note, kind = '') => html`<div class="stat ${kind}">
-    <div class="stat-label">${kind === 'bad' ? icon('alert', 'xs') : ''}${label}</div>
+const stat = (label, value, note, hue, glyph, kind = '') => html`<div class="stat ${hue} ${kind}">
+    <div class="stat-label"><span class="stat-chip">${icon(glyph)}</span>${label}</div>
     <div class="stat-value">${Number(value || 0).toLocaleString('en-US')}</div>
     <div class="stat-note">${note}</div></div>`;
 
@@ -73,10 +73,10 @@ export function lastRun(r) {
     const sent = r.mode === 'send';
     return html`<div class="section-label">Last run · ${when}${r.from ? html`<span class="faint">· classes ${dateShort(r.from)} – ${dateShort(r.to)}</span>` : ''}</div>
         <div class="stats">
-            ${stat('Low ratings found', r.low, 'across all topics')}
-            ${stat(sent ? 'Emails sent' : 'Drafts created', r.drafted.length, r.alreadyDone ? `${r.alreadyDone} were already done` : 'for your topics')}
-            ${stat('Skipped', r.skipped.length, r.skipped.length ? 'no email found on Uplevel' : 'nothing skipped')}
-            ${stat('Failed', r.failed.length, r.failed.length ? 'tried again next run' : 'no failures', r.failed.length ? 'bad' : '')}
+            ${stat('Low ratings found', r.low, 'across all topics', 'hue-orange', 'star')}
+            ${stat(sent ? 'Emails sent' : 'Drafts created', r.drafted.length, r.alreadyDone ? `${r.alreadyDone} were already done` : 'for your topics', 'hue-blue', sent ? 'send' : 'inbox')}
+            ${stat('Skipped', r.skipped.length, r.skipped.length ? 'no email found on Uplevel' : 'nothing skipped', 'hue-graphite', 'skip')}
+            ${stat('Failed', r.failed.length, r.failed.length ? 'tried again next run' : 'no failures', r.failed.length ? 'hue-pink' : 'hue-green', r.failed.length ? 'alert' : 'checkCircle', r.failed.length ? 'bad' : '')}
         </div>`;
 }
 
@@ -88,24 +88,24 @@ function attentionItems(ctx) {
     const m = ctx.state.model;
     const items = [];
     if (d.pendingForMe.length) items.push({ icon: 'signpost', kind: 'warn', title: `${plural(d.pendingForMe.length, 'class', 'classes')} ${d.pendingForMe.length === 1 ? 'needs' : 'need'} you to pick a program`, sub: 'Their topic is taught in more than one program', go: 'decisions' });
-    else if (d.pending.length) items.push({ icon: 'signpost', kind: 'gray', title: `${plural(d.pending.length, 'class', 'classes')} waiting for a program`, sub: 'Their Senders are asked first, but anyone can pick', go: 'decisions' });
+    else if (d.pending.length) items.push({ icon: 'signpost', kind: 'hue-indigo', title: `${plural(d.pending.length, 'class', 'classes')} waiting for a program`, sub: 'Their Senders are asked first, but anyone can pick', go: 'decisions' });
     if (r && r.noSender && r.noSender.length) {
         const names = r.noSender.slice(0, 3).map((x) => x.topic).join(', ') + (r.noSender.length > 3 ? '…' : '');
         items.push({ icon: 'userPlus', kind: 'warn', title: `${plural(r.noSender.length, 'topic')} had low ratings but no Sender`, sub: names, go: 'topics', filter: 'open' });
     }
     if (r && !r.error && r.failed && r.failed.length) items.push({ icon: 'alert', kind: 'bad', title: `${plural(r.failed.length, 'email')} failed in the last run`, sub: 'They are tried again on the next run', go: 'activity' });
-    if (d.diffs.length) items.push({ icon: 'users', kind: '', title: `Your topics changed (${d.diffs.length})`, sub: 'Someone updated a Sender or CC', go: 'activity' });
-    if (d.updates.tabs.length && !d.updatesDismissed) items.push({ icon: 'sparkle', kind: '', title: 'New topics from the latest KYPs', sub: `${plural(d.updates.added + d.updates.linked + d.updates.retired, 'topic')} to add, rename or move in the team sheet`, go: 'topics' });
+    if (d.diffs.length) items.push({ icon: 'users', kind: 'hue-teal', title: `Your topics changed (${d.diffs.length})`, sub: 'Someone updated a Sender or CC', go: 'activity' });
+    if (d.updates.tabs.length && !d.updatesDismissed) items.push({ icon: 'sparkle', kind: 'hue-violet', title: 'New topics from the latest KYPs', sub: `${plural(d.updates.added + d.updates.linked + d.updates.retired, 'topic')} to add, rename or move in the team sheet`, go: 'topics' });
     if (d.unplaced.length) {
         const low = d.unplaced.filter((u) => u.low);
         const names = low.slice(0, 3).map((u) => u.topic).join(', ') + (low.length > 3 ? '…' : '');
         items.push({
-            icon: 'layers', kind: low.length ? 'warn' : 'gray', title: `${plural(d.unplaced.length, 'topic')} not in any tab`,
+            icon: 'layers', kind: low.length ? 'warn' : 'hue-indigo', title: `${plural(d.unplaced.length, 'topic')} not in any tab`,
             sub: low.length ? `Low ratings in the last run, nobody emailed: ${names}` : 'Ratings for these reach no one yet',
             go: 'settings', anchor: 'unplaced',
         });
     }
-    if (m && m.problems.length) items.push({ icon: 'info', kind: 'gray', title: `${plural(m.problems.length, 'problem')} in the team sheet`, sub: m.problems[0].message, go: 'settings', anchor: 'sheet-health' });
+    if (m && m.problems.length) items.push({ icon: 'info', kind: 'hue-pink', title: `${plural(m.problems.length, 'problem')} in the team sheet`, sub: m.problems[0].message, go: 'settings', anchor: 'sheet-health' });
     return items;
 }
 
@@ -148,6 +148,7 @@ function myTopics(ctx) {
         <div class="muted" style="padding:2px 20px 12px">Sender for <b>${senderN}</b> · CC on <b>${ccN}</b></div>
         <div class="list">${tabs.slice(0, 7).map((t) => html`
             <a class="row click" href="#topics" data-go="topics" data-tab="${t.tab}">
+                <div class="row-icon ${tabHue(t.tab)}">${icon('tag', 'sm')}</div>
                 <div class="row-main"><div class="row-title">${t.tab}</div>
                 <div class="row-sub">${[t.sender ? `Sender for ${t.sender}` : '', t.cc ? `CC on ${t.cc}` : ''].filter(Boolean).join(' · ')}</div></div>
                 ${icon('chevron', 'chev sm')}

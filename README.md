@@ -57,6 +57,7 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
 | Your own version of the email, your sign-off name | Class Feedback Follow-up → Email |
 | Drafts or send automatically (your emails only) | Class Feedback Follow-up → Settings → How emails go out |
 | Turn automatic runs off | Class Feedback Follow-up → Settings → Schedule |
+| Light or dark look | Class Feedback Follow-up → Settings → Appearance (System follows your computer) |
 
 When the KYPs change, the topic list in `seed/topics.json` is updated and pushed. After
 reloading the extension, one person clicks **Topics → Review → Update the sheet**. New topics are
