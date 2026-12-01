@@ -1,5 +1,6 @@
 // Dashboard controller: state, data loading, routing, shared actions. Pages live in ui/page-*.js.
-import { connect, disconnect, currentAccount, sheetsApi, sheetIdFrom } from './lib/google.js';
+import { TEAM_SHEET_ID } from './lib/config.js';
+import { connect, disconnect, currentAccount, sheetsApi } from './lib/google.js';
 import { createSites } from './lib/sites.js';
 import { SheetStore } from './lib/sheet.js';
 import { normKey } from './lib/text.js';
@@ -7,7 +8,7 @@ import { myRoles, diffRoles, absorbOwnChange } from './lib/roles.js';
 import { nextSlot, lastSlot, slotsOf, cleanSlots, isDefaultSlots } from './lib/schedule.js';
 import { pendingUpdates, appliedAlready } from './lib/topic-sync.js';
 import { placesOf, entriesAt, needsNewDecision } from './lib/routing.js';
-import { html, mount, icon, avatar, nameOf, toast, confirmDialog, openLayer, busy, whenLong } from './ui/kit.js';
+import { html, mount, icon, avatar, nameOf, toast, confirmDialog, busy, whenLong } from './ui/kit.js';
 import * as overview from './ui/page-overview.js';
 import * as topics from './ui/page-topics.js';
 import * as decisions from './ui/page-decisions.js';
@@ -29,7 +30,7 @@ const local = (keys) => chrome.storage.local.get(keys);
 const save = (obj) => chrome.storage.local.set(obj);
 
 const state = {
-    me: null, sheetId: '', store: null, model: null, loadError: null, loading: false,
+    me: null, sheetId: TEAM_SHEET_ID, store: null, model: null, loadError: null, loading: false,
     personal: {}, status: {}, runs: [], snapshot: null, autoRun: true,
     seed: null, seedDismissed: '',
     sites: { metabase: null, uplevel: null },
@@ -204,42 +205,6 @@ ctx.ops.disconnect = async () => {
     state.me = null;
     await reload();
     render();
-};
-
-ctx.ops.saveSheet = async (text, btn) => {
-    const id = sheetIdFrom(text);
-    if (!id) throw new Error('Paste the full link of the team sheet. It contains /spreadsheets/d/…');
-    await busy(btn, async () => {
-        state.sheetId = id;
-        await save({ sheetId: id });
-        await reload();
-    }, 'Loading…');
-    render();
-    if (state.model) toast(`Using "${state.model.title}"`);
-    else toast(state.loadError || 'Could not open that sheet', 'bad');
-};
-
-ctx.ops.createSheet = async (btn) => {
-    if (!state.me) throw new Error('Connect Google first.');
-    const ok = await confirmDialog({
-        title: 'Create the team sheet?',
-        message: `It's created in your Google Drive with every program tab and topic filled in. Only one person on the team does this, once.${state.sheetId ? '\n\nYou already have a team sheet set; this replaces it for you.' : ''}`,
-        confirm: 'Create sheet',
-    });
-    if (!ok) return;
-    await busy(btn, async () => {
-        const seed = state.seed || await loadSeed();
-        const id = await SheetStore.create(sheetsApi, seed, state.me.email);
-        state.sheetId = id;
-        await save({ sheetId: id });
-        await reload();
-    }, 'Creating…');
-    render();
-    const { box, close } = openLayer(html`
-        <h2 class="dialog-title">Team sheet created</h2>
-        <p class="dialog-text">Two quick things next:\n\n1. Open it and Share it with the team as Editors.\n2. In the sheet, open Extensions → Apps Script, paste apps-script/ChangeLog.gs and save. That logs edits made directly in the sheet.</p>
-        <div class="dialog-actions"><a class="btn" href="https://docs.google.com/spreadsheets/d/${state.sheetId}/edit" target="_blank">${icon('external', 'sm')} Open sheet</a><button class="btn primary" data-x="ok">Done</button></div>`);
-    box.addEventListener('click', (e) => { if (e.target.closest('[data-x]')) close(); });
 };
 
 ctx.ops.checkSites = async (btn) => {
@@ -446,10 +411,10 @@ async function loadSeed() {
 }
 
 (async function boot() {
-    const l = await local(['sheetId', 'personal', 'snapshot', 'runs', 'autoRun', 'lastRun', 'seedDismissed']);
+    const l = await local(['personal', 'snapshot', 'runs', 'autoRun', 'lastRun', 'seedDismissed']);
     state.seed = await loadSeed().catch(() => null);
     state.seedDismissed = l.seedDismissed || '';
-    state.sheetId = l.sheetId || '';
+    state.sheetId = TEAM_SHEET_ID;
     state.personal = l.personal || {};
     state.snapshot = l.snapshot || null;
     state.runs = l.runs || (l.lastRun ? [l.lastRun] : []);

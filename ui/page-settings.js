@@ -1,5 +1,5 @@
 import { kypDate } from '../lib/topic-sync.js';
-import { GOOGLE_CLIENT_ID, METABASE_URL, UPLEVEL_URL, TEAM_QUESTION_ID, DEFAULT_SLOTS } from '../lib/config.js';
+import { GOOGLE_CLIENT_ID, METABASE_URL, UPLEVEL_URL, TEAM_QUESTION_ID, DEFAULT_SLOTS, TEAM_SHEET_URL } from '../lib/config.js';
 import { slotsOf, describeSlots, DAY_CHOICES, parseDay, timeText, onDay, isDefaultSlots } from '../lib/schedule.js';
 import { html, icon, avatar, nameOf, toast, whenLong, relative, plural, segmented, getTheme, setTheme } from './kit.js';
 
@@ -91,27 +91,15 @@ export function render(ctx) {
 
         <div class="group-title">Team sheet</div>
         <div class="group">
-            ${s.sheetId ? html`<div class="row">
+            <div class="row">
                 <div class="row-icon ${m ? 'good' : s.loadError ? 'bad' : 'gray'}">${icon('table', 'sm')}</div>
                 <div class="row-main"><div class="row-title">${m ? m.title : 'Team sheet'}</div>
-                    <div class="row-sub">${m ? `${m.programTabs.length} program tabs` : s.loadError || 'Loading…'}</div></div>
-                <a class="btn sm" href="https://docs.google.com/spreadsheets/d/${s.sheetId}/edit" target="_blank">${icon('external', 'xs')} Open</a>
-            </div>` : ''}
-            <div class="row"><div class="row-main field">
-                <label class="label" for="sheet-link">${s.sheetId ? 'Switch to another sheet' : 'Paste the team sheet link'}</label>
-                <div class="row-flex">
-                    <input class="input" id="sheet-link" placeholder="https://docs.google.com/spreadsheets/d/…" style="flex:1;min-width:240px" data-enter="save-sheet">
-                    <button class="btn ${s.sheetId ? '' : 'primary'}" data-action="save-sheet">Save</button>
-                </div>
-            </div></div>
-            ${m && s.seed ? topicListRow(ctx) : ''}
-            <div class="row">
-                <div class="row-icon hue-violet">${icon('sparkle', 'sm')}</div>
-                <div class="row-main"><div class="row-title">Setting up for the team?</div>
-                    <div class="row-sub">Create the sheet with every program tab and topic filled in. Only one person does this, once.</div></div>
-                <button class="btn sm" data-action="create-sheet" ${me ? '' : 'disabled'}>Create team sheet</button>
+                    <div class="row-sub">${m ? `The team's shared sheet · ${m.programTabs.length} program tabs` : !me ? 'Opens once you connect Google' : s.loadError || 'Loading…'}</div></div>
+                <a class="btn sm" href="${TEAM_SHEET_URL}" target="_blank">${icon('external', 'xs')} Open</a>
             </div>
+            ${m && s.seed ? topicListRow(ctx) : ''}
         </div>
+        <div class="group-foot">Everyone uses this one sheet. It's built into the extension, so there's nothing to set.</div>
 
         <div class="group-title">Metabase and Uplevel</div>
         <div class="group">
@@ -196,8 +184,6 @@ export function actions(ctx) {
     return {
         connect: (el) => ctx.ops.connect(el),
         disconnect: () => ctx.ops.disconnect(),
-        'save-sheet': (el) => ctx.ops.saveSheet(document.getElementById('sheet-link').value, el.tagName === 'BUTTON' ? el : null),
-        'create-sheet': (el) => ctx.ops.createSheet(el),
         'check-sites': (el) => ctx.ops.checkSites(el),
         'set-mode': (el) => ctx.ops.setMode(el.dataset.mode),
         'change:auto-run': (el) => ctx.ops.setAutoRun(el.checked),

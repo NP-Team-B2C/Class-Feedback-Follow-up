@@ -20,8 +20,9 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
 
 - **Low rating:** overall average below 4, or any of the five questions rated 3 or lower.
   Both limits are in the team sheet's Settings tab.
-- **One shared Google Sheet** has a tab per program group: DSA, System Design, Careers,
-  interview prep domains, the agentic tracks, India, FDE, SwitchUp…
+- **One shared Google Sheet**, built into the extension (nobody pastes a link or makes a new
+  one), has a tab per program group: DSA, System Design, Careers, interview prep domains, the
+  agentic tracks, India, FDE, SwitchUp… Everyone who uses the extension needs Editor access to it.
   - Every topic has one **Sender** (whose Gmail gets the drafts) and a **CC** list.
   - A section's **All topics** row applies to every topic in it. A topic's own Sender
     replaces it, and its own CC adds to it.

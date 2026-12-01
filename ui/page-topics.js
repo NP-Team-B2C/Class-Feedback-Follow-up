@@ -183,7 +183,7 @@ function searchView(ctx, q) {
 
 export function render(ctx) {
     const s = ctx.state;
-    if (!ctx.ready()) return needsSetup(ctx, 'Connect Google and add the team sheet to see the topics.');
+    if (!ctx.ready()) return needsSetup(ctx, 'Connect Google to see the topics.');
     const m = s.model;
     const me = ctx.me();
     const ts = s.topics;

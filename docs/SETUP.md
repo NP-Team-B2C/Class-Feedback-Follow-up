@@ -1,12 +1,12 @@
 # Setup
 
-There are four parts. Parts A, B and D are done **once for the whole team** (D is already
-done). Part C is done by **each person**.
+There are four parts. Parts A, B and D are done **once for the whole team**, and all three are
+already done. Part C is done by **each person**.
 
 | Part | Who | Time |
 |---|---|---|
 | A. Google Cloud: let the extension use Gmail and Sheets | One person with an interviewkickstart.com Google account | about 15 min |
-| B. Create the team sheet | One person (after A) | about 5 min |
+| B. The team sheet | Done: built into the extension. Its owner shares it as Editor | – |
 | C. Install and connect | Everyone | about 5 min each |
 | D. The team's ratings question | Done: Metabase question 2680 | – |
 
@@ -48,27 +48,30 @@ apps are usually allowed.
 
 ---
 
-## B. Create the team sheet (once)
+## B. The team sheet (done)
 
-1. Do part C for yourself first (install, then Connect Google).
-2. On the extension's **Setup** page, open **"Setting this up for the first time? Create the team sheet"**
-   and click **Create team sheet**. It appears in your Google Drive with:
-   - every program tab, its topics already filled in (from the KYPs and the last 180 days of classes);
-   - the tabs the extension uses: Class decisions, Drafted, Unplaced topics, Settings, Change log,
-     and Cohorts (which program each learner cohort belongs to; a sheet made earlier gets it on
-     the next load).
-3. Open the sheet → **Share** → add everyone who'll use the extension as an **Editor** (or a
-   team Google Group).
-4. **Turn on the edit log for direct sheet edits:**
+The team sheet already exists and is built into the extension (`TEAM_SHEET_ID` in
+`lib/config.js`), so nobody pastes a link and nobody can create another one. It holds:
+- every program tab, with each topic's Sender and CC;
+- the tabs the extension uses: Class decisions, Drafted, Unplaced topics, Settings, Change log
+  and Cohorts (which program each learner cohort belongs to).
+
+For the sheet's owner:
+1. **Share it as Editor** with everyone who uses the extension (or with a team Google Group).
+   The extension records every email it creates in the sheet, so view-only access isn't enough:
+   their runs stop with "No edit access to the team sheet".
+2. **Turn on the edit log for direct sheet edits** (once):
    1. In the sheet: **Extensions → Apps Script**.
    2. Delete what's there and paste everything from `apps-script/ChangeLog.gs`.
    3. Click **Save** (the disk icon). There's nothing to authorise.
    4. From now on, every edit made directly in the sheet is added to the **Change log** tab:
       who, when, which cell, old value and new value. The extension logs its own edits.
-5. Send the sheet's link to the team.
-6. Look at the **Unplaced topics** tab: those are the topics the setup couldn't place. Add
-   each one to the right tab, or to Also matches of a topic (copy its name exactly), then
-   delete its row. Runs add any rated topic that isn't in a tab yet, low ratings or not.
+3. Now and then, look at **Settings → Topics not in any tab** in the extension (or the
+   **Unplaced topics** tab). Add each topic to the right tab, or to Also matches of a topic
+   (copy its name exactly). Nobody is emailed about a topic until it's in a tab.
+
+If the sheet ever has to be replaced, put the new sheet's ID in `TEAM_SHEET_ID` and ship a new
+version. (`SheetStore.create` in `lib/sheet.js` can build a fresh one from the seed.)
 
 ---
 
@@ -88,7 +91,8 @@ Use your normal Chrome profile, the one where you use Gmail, Metabase and Upleve
 3. **Class Feedback Follow-up** opens with a short checklist on its Overview page:
    1. **Connect Google:** pick your interviewkickstart.com account and allow what it asks.
       That's creating Gmail drafts, the team sheet, and your name and email.
-   2. **Add the team sheet:** paste the link you were sent (Settings → Team sheet).
+   2. **Open the team sheet:** happens by itself once Google is connected. If it says "No edit
+      access", ask the sheet's owner to share it with you as an Editor.
    3. **Check Metabase and Uplevel:** sign in to both in normal tabs, then click **Check**.
    4. **Choose your topics** (next step).
    In **Settings** you'll also find:

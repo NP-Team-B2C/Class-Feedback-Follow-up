@@ -1,4 +1,4 @@
-import { METABASE_URL, UPLEVEL_URL } from '../lib/config.js';
+import { METABASE_URL, UPLEVEL_URL, TEAM_SHEET_URL } from '../lib/config.js';
 import { slotsOf, describeSlots } from '../lib/schedule.js';
 import { html, icon, whenLong, whenShort, dateShort, relative, greeting, firstWord, nameOf, plural, tabHue } from './kit.js';
 
@@ -12,7 +12,7 @@ export function needsSetup(ctx, what) {
     return html`<div class="page"><div class="card"><div class="empty">
         <div class="empty-glyph gray">${icon('sliders')}</div>
         <h3>Finish setup first</h3>
-        <p>${what || 'Connect Google and add the team sheet, then this page fills in.'}</p>
+        <p>${what || 'Connect Google, then this page fills in.'}</p>
         <a class="btn primary" href="#overview">Go to setup</a>
     </div></div></div>`;
 }
@@ -181,8 +181,11 @@ function onboarding(ctx) {
         <section class="card flush"><div class="list steps">
             ${step(1, meOk, 'Connect your Google account', meOk ? `Connected as ${s.me.email}` : 'Drafts are created in your own Gmail',
                 meOk ? html`<span class="pill good">Done</span>` : html`<button class="btn primary" data-action="connect">${icon('google', 'sm')} Connect Google</button>`)}
-            ${step(2, sheetOk, 'Add the team sheet', sheetOk ? s.model.title : (s.loadError || 'The shared sheet that says who owns which topic'),
-                sheetOk ? html`<span class="pill good">Done</span>` : html`<a class="btn ${meOk ? 'primary' : ''}" href="#settings">Add link</a>`)}
+            ${step(2, sheetOk, 'Open the team sheet', sheetOk ? `${s.model.title}: opened by itself`
+                : !meOk ? 'Opens by itself once Google is connected. Nothing to paste.'
+                : s.loadError || 'Opening…',
+                sheetOk ? html`<span class="pill good">Done</span>`
+                : s.loadError ? html`<a class="btn" href="${TEAM_SHEET_URL}" target="_blank">${icon('external', 'sm')} Open sheet</a>` : '')}
             ${step(3, sitesOk, 'Check Metabase and Uplevel', siteText,
                 html`<button class="btn" data-action="check-sites">${icon('refresh', 'sm')} Check</button>`)}
             ${step(4, sheetOk && Object.keys(ctx.d.roles).length > 0, 'Choose your topics', 'Become the Sender for your topics, and add co-owners in CC',
