@@ -96,7 +96,7 @@ export function render(ctx) {
             ${siteRow('Metabase', 'database', s.sites.metabase, METABASE_URL)}
             ${siteRow('Uplevel', 'graduation', s.sites.uplevel, UPLEVEL_URL)}
         </div>
-        <div class="group-foot row-flex">Outreach uses your logins in this Chrome. <button class="btn plain sm" data-action="check-sites">${icon('refresh', 'xs')} Check now</button></div>
+        <div class="group-foot row-flex">The extension uses your logins in this Chrome. <button class="btn plain sm" data-action="check-sites">${icon('refresh', 'xs')} Check now</button></div>
 
         <div class="group-title">How emails go out</div>
         <div class="group"><div class="mode-cards" role="radiogroup">

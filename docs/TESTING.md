@@ -1,12 +1,12 @@
-# Testing Outreach safely
+# Testing Class Feedback Follow-up safely
 
 Keep **Settings → How emails go out** on **Save as drafts** while you test. Drafts sit in your
 Gmail and nobody receives anything until you press Send.
 
 ## Before the first run
 
-1. Go to `chrome://extensions` and click the reload icon on **Low-rating outreach**.
-2. Open Outreach and check **Settings**:
+1. Go to `chrome://extensions` and click the reload icon on **Class Feedback Follow-up**.
+2. Open Class Feedback Follow-up and check **Settings**:
    - **Google account** shows your work email.
    - **Team sheet** shows the shared sheet, and **Topic lists are up to date**. If it says
      *New topics from the latest KYPs*, click **Review**, then **Update the sheet**.
@@ -42,7 +42,7 @@ Click **Run now** again. This run should draft **0**. The learners from Test 1 c
 ## Test 3: with a co-owner
 
 Ask someone who shares a topic with you, as a CC, or as the Sender of another topic, to install
-Outreach and click **Run now**.
+Class Feedback Follow-up and click **Run now**.
 - They get drafts only for the topics where *they* are the Sender.
 - Learners you already drafted show as *already done* for them.
 

@@ -87,7 +87,7 @@ How the old names are kept:
 Decisions worth checking:
 - **India now lists its full curriculum.** Before, it listed only India-only names. India SWE, EM and PM/TPM classes still use the US Uplevel names, so those names now point to two tabs.
   - If the India and US Senders are the same person, nothing changes.
-  - If they differ, Outreach asks once per class name. India class names differ by instructor, and the cohorts are shown.
+  - If they differ, the extension asks once per class name. India class names differ by instructor, and the cohorts are shown.
 - **India Low-code and No-code** have the same names for their first five modules. They are different classes, so each section lists all five (see the update of 2026-12-01.2 below). The old sections were renamed with their Sender and CC: SWE (Pro-code) → Pro-code, EM → Low-code, Tech Professionals → No-code.
 - **India No-code interview prep:** its four weeks are matched to the US PM/TPM topics in **Agentic Interview Prep**, through Also matches. Uplevel files them under the US names.
 - **No Uplevel topic yet:**
@@ -106,7 +106,7 @@ The first five India Low-code and No-code modules have the same names but differ
 
 What Uplevel shows (Metabase, ratings since June 2026, counts only): both tracks file these classes under the same topic names. Only the class name differs, by instructor, e.g. "RAG Knowledge Agents Live Class with <instructor>". So the sheet can't tell them apart from the topic alone:
 - If the Low-code and No-code rows have the same Sender, nothing is asked.
-- If they differ, Outreach asks once per class name which section it belongs to ("India - Transformative GenAI › Low-code" or "› No-code"), on the Decisions page.
+- If they differ, the extension asks once per class name which section it belongs to ("India - Transformative GenAI › Low-code" or "› No-code"), on the Decisions page.
 
 Updating the sheet copies each row of the shared section into both sections, with the Sender and CC it reached before, the section's own included. Then the shared section is removed. Nobody's ratings change hands until the team edits a row.
 

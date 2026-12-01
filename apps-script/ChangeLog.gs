@@ -1,5 +1,5 @@
 /**
- * Low-rating outreach: logs direct edits of the team sheet in its "Change log" tab.
+ * Class Feedback Follow-up: logs direct edits of the team sheet in its "Change log" tab.
  *
  * Install once (whoever owns the sheet):
  *   Extensions → Apps Script → replace everything with this file → Save.

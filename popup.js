@@ -23,7 +23,7 @@ function view(s) {
     return html`
         <div class="pop-head">
             <div class="app-mark sm">${icon('mail')}</div>
-            <div class="brand-name">Outreach</div>
+            <div class="brand-name">Class Feedback Follow-up</div>
             <div class="spacer"></div>
             <span class="pill ${send ? 'warn' : ''}" title="How your emails go out">${icon(send ? 'send' : 'inbox', 'xs')}${send ? 'Sends' : 'Drafts'}</span>
         </div>
@@ -58,7 +58,7 @@ function view(s) {
                 <div class="pop-confirm small"><b>Sending is on.</b> This run emails learners straight away.</div>
                 <div class="row-flex" style="flex-wrap:nowrap"><button class="btn" data-x="cancel" style="flex:1">Cancel</button><button class="btn danger-fill" data-x="run-confirmed" style="flex:1">Run and send</button></div>`
             : html`<button class="btn primary" data-x="run" ${s.running || !ready ? 'disabled' : ''}>${icon('play', 'sm')} Run now</button>`}
-            <button class="btn" data-go="overview">Open Outreach</button>
+            <button class="btn" data-go="overview">Open Class Feedback Follow-up</button>
         </div>`;
 }
 

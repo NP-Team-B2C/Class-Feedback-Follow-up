@@ -88,7 +88,7 @@ function attentionItems(ctx) {
     const m = ctx.state.model;
     const items = [];
     if (d.pendingForMe.length) items.push({ icon: 'signpost', kind: 'warn', title: `${plural(d.pendingForMe.length, 'class', 'classes')} ${d.pendingForMe.length === 1 ? 'needs' : 'need'} you to pick a program`, sub: 'Their topic is taught in more than one program', go: 'decisions' });
-    else if (d.pending.length) items.push({ icon: 'signpost', kind: 'gray', title: `${plural(d.pending.length, 'class', 'classes')} waiting for a program`, sub: "The Senders of those topics will pick", go: 'decisions' });
+    else if (d.pending.length) items.push({ icon: 'signpost', kind: 'gray', title: `${plural(d.pending.length, 'class', 'classes')} waiting for a program`, sub: 'Their Senders are asked first, but anyone can pick', go: 'decisions' });
     if (r && r.noSender && r.noSender.length) {
         const names = r.noSender.slice(0, 3).map((x) => x.topic).join(', ') + (r.noSender.length > 3 ? '…' : '');
         items.push({ icon: 'userPlus', kind: 'warn', title: `${plural(r.noSender.length, 'topic')} had low ratings but no Sender`, sub: names, go: 'topics', filter: 'open' });
@@ -173,8 +173,8 @@ function onboarding(ctx) {
         : `Metabase: ${s.sites.metabase === 'ok' ? 'signed in' : 'not signed in'} · Uplevel: ${s.sites.uplevel === 'ok' ? 'signed in' : 'not signed in'}`;
     return html`<div class="page" style="max-width:780px">
         <header class="page-head"><div>
-            <h1 class="title">Welcome to Outreach</h1>
-            <p class="subtitle">When learners rate a class low, Outreach writes to them from your own Gmail, for the topics you own. Four quick steps to get going.</p>
+            <h1 class="title">Welcome to Class Feedback Follow-up</h1>
+            <p class="subtitle">When learners rate a class low, it writes to them from your own Gmail, for the topics you own. Four quick steps to get going.</p>
         </div></header>
         <section class="card flush"><div class="list steps">
             ${step(1, meOk, 'Connect your Google account', meOk ? `Connected as ${s.me.email}` : 'Drafts are created in your own Gmail',
@@ -186,7 +186,7 @@ function onboarding(ctx) {
             ${step(4, sheetOk && Object.keys(ctx.d.roles).length > 0, 'Choose your topics', 'Become the Sender for your topics, and add co-owners in CC',
                 html`<a class="btn ${sheetOk ? 'primary' : ''}" href="#topics" ${sheetOk ? '' : 'aria-disabled="true"'}>Choose topics</a>`)}
         </div></section>
-        <p class="small muted" style="margin:14px 6px">Outreach starts in drafts mode: nothing reaches learners until you send it from Gmail. You can change that in Settings.</p>
+        <p class="small muted" style="margin:14px 6px">It starts in drafts mode: nothing reaches learners until you send it from Gmail. You can change that in Settings.</p>
     </div>`;
 }
 

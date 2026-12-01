@@ -1,4 +1,4 @@
-# Low-rating outreach (Chrome extension)
+# Class Feedback Follow-up (Chrome extension)
 
 When learners rate a live class low, this extension writes them a personal "what went
 wrong?" email from **your own Gmail**, with your colleagues on that topic CC'd.
@@ -52,17 +52,17 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
 
 | What | Where |
 |---|---|
-| Your topics, Senders, CC lists | Outreach → Topics, or directly in the sheet. Both are logged in the Change log tab |
+| Your topics, Senders, CC lists | Class Feedback Follow-up → Topics, or directly in the sheet. Both are logged in the Change log tab |
 | Team email template, limits, lookback days | The sheet's **Settings** tab (`subject`, `body`, `overall_below`, `any_question_at_or_below`, `lookback_days`) |
-| Your own version of the email, your sign-off name | Outreach → Email |
-| Drafts or send automatically (your emails only) | Outreach → Settings → How emails go out |
-| Turn automatic runs off | Outreach → Settings → Schedule |
+| Your own version of the email, your sign-off name | Class Feedback Follow-up → Email |
+| Drafts or send automatically (your emails only) | Class Feedback Follow-up → Settings → How emails go out |
+| Turn automatic runs off | Class Feedback Follow-up → Settings → Schedule |
 
 When the KYPs change, the topic list in `seed/topics.json` is updated and pushed. After
 reloading the extension, one person clicks **Topics → Review → Update the sheet**. New topics are
 added, renamed ones keep their Sender and CC, and nothing is deleted. The sheet's Settings tab
 then records `topic_list_version`. From then on, changes the team makes in the sheet stand:
-Outreach offers an update again only when a newer topic list ships. That update shows
+The extension offers an update again only when a newer topic list ships. That update shows
 everything that differs from the new list, including topics someone removed, so read the
 list before clicking Update.
 

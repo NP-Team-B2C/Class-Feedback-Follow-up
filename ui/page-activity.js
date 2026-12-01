@@ -90,7 +90,7 @@ export function render(ctx) {
                         <div class="row-title">${nameOf(c.who)} <span class="muted" style="font-weight:400">edited</span> ${c.tab || 'the sheet'}</div>
                         <div class="row-sub">${c.where}${c.old || c.new ? html` · <span class="faint">${pretty(c.old) || 'empty'}</span><span class="arrow">→</span>${pretty(c.new) || 'empty'}` : ''}</div>
                     </div>
-                    <span class="pill">${c.via === 'sheet' ? 'in the sheet' : 'in Outreach'}</span>
+                    <span class="pill">${c.via === 'sheet' ? 'in the sheet' : 'in the extension'}</span>
                     <span class="faint small nowrap">${c.time && !Number.isNaN(Date.parse(c.time)) ? relative(Date.parse(c.time)) : ''}</span>
                 </div>`;
             })}</div>` : html`<div class="muted" style="padding:16px 20px">No edits by others yet.</div>`}

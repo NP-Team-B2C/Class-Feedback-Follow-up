@@ -21,18 +21,18 @@ extension with Google, so that each person can approve it for **their own** Gmai
 
 1. Open <https://console.cloud.google.com/>, signed in with your **interviewkickstart.com** account.
 2. Create a project: project picker (top left) → **New project** → name it
-   `Low-rating outreach` → Create, then select it.
+   `Class Feedback Follow-up` → Create, then select it.
    - If you're not allowed to create projects, ask IT. They can create one and add you to it.
 3. **Turn on the two APIs.** Go to **APIs & Services → Library**, search for **Gmail API**
    and click **Enable**, then do the same for **Google Sheets API**.
 4. **Consent screen.** Go to **APIs & Services → OAuth consent screen** (it may be called
    **Google Auth Platform**), then **Get started**.
-   - App name: `Low-rating outreach`. Support email: yours.
+   - App name: `Class Feedback Follow-up`. Support email: yours.
    - Audience: **Internal**. Only people in our Google Workspace can use it, and Google
      doesn't need to review it.
    - Contact email: yours → Create.
 5. **Client ID.** Go to **Clients** (or **Credentials → Create credentials → OAuth client ID**).
-   - Application type: **Web application**. Name: `Low-rating outreach extension`.
+   - Application type: **Web application**. Name: `Class Feedback Follow-up extension`.
    - **Authorized redirect URIs → Add URI:** `https://cmpembfhccgcghbjjgejpjdnbefiliid.chromiumapp.org/`
      (Use the **Authorized redirect URIs** box, keeping the `/` at the end. Leave **Authorized
      JavaScript origins** empty: that box rejects the `/` and isn't needed.)
@@ -74,14 +74,15 @@ apps are usually allowed.
 Use your normal Chrome profile, the one where you use Gmail, Metabase and Uplevel.
 
 1. **Get the files.** On the GitHub repo page: **Code → Download ZIP**. Unzip it somewhere
-   permanent, e.g. `Documents\low-rating-outreach`. Chrome runs the extension from this folder,
+   permanent, e.g. `Documents\class-feedback-follow-up`. Chrome runs the extension from this folder,
    so don't delete it.
    - If you use git: `git clone` it instead, and `git pull` later to update.
 2. **Install.** Open `chrome://extensions`, turn on **Developer mode** (top right), click
    **Load unpacked**, and choose the folder that contains `manifest.json`.
    - If "Load unpacked" is greyed out, your company's Chrome policy blocks it. Ask IT.
-   - Click the puzzle-piece icon and pin **Low-rating outreach**, so its button stays visible.
-3. **Outreach** opens with a short checklist on its Overview page:
+   - Click the puzzle-piece icon and pin **Class Feedback Follow-up**, so its button stays visible.
+     (Versions before December 2026 were called "Low-rating outreach"; it's the same extension.)
+3. **Class Feedback Follow-up** opens with a short checklist on its Overview page:
    1. **Connect Google:** pick your interviewkickstart.com account and allow what it asks.
       That's creating Gmail drafts, the team sheet, and your name and email.
    2. **Add the team sheet:** paste the link you were sent (Settings → Team sheet).

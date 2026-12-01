@@ -80,7 +80,7 @@ function notify(summary) {
     chrome.notifications.create(`run-${Date.now()}`, {
         type: 'basic',
         iconUrl: 'icons/icon128.png',
-        title: summary.error ? 'Low-rating outreach: run stopped' : 'Low-rating outreach',
+        title: summary.error ? 'Class Feedback Follow-up: run stopped' : 'Class Feedback Follow-up',
         message,
         priority: summary.error ? 2 : 0,
     });

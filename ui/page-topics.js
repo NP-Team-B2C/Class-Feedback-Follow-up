@@ -84,7 +84,7 @@ function sectionCard(t, section, entries, total, me) {
 
 // ---------- Topic list updates (new KYPs) ----------
 
-/** Shown when the topic list bundled with Outreach has news for the team sheet. */
+/** Shown when the topic list bundled with the extension has news for the team sheet. */
 export function updateBanner(ctx, { compact = false } = {}) {
     const u = ctx.d.updates;
     if (!u.tabs.length || (!compact && ctx.d.updatesDismissed)) return '';
