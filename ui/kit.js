@@ -228,8 +228,12 @@ export function relative(ms, now = Date.now()) {
     else { const n = Math.round(a / 86400); t = `${n} day${n > 1 ? 's' : ''}`; }
     return s > 0 ? `in ${t}` : `${t} ago`;
 }
+/** By this computer's clock: morning 5–12, afternoon 12–17, evening 17–23, and just "Hi" late at night. */
 export function greeting(now = Date.now()) {
-    const h = ist(now).hh;
-    return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    const h = new Date(now).getHours();
+    if (h >= 5 && h < 12) return 'Good morning';
+    if (h >= 12 && h < 17) return 'Good afternoon';
+    if (h >= 17 && h < 23) return 'Good evening';
+    return 'Hi';
 }
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
