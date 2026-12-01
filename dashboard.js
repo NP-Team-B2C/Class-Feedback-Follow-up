@@ -6,6 +6,7 @@ import { SheetStore } from './lib/sheet.js';
 import { normKey } from './lib/text.js';
 import { myRoles, diffRoles, absorbOwnChange } from './lib/roles.js';
 import { nextSlot } from './lib/schedule.js';
+import { pendingUpdates } from './lib/topic-sync.js';
 import { html, mount, icon, avatar, nameOf, toast, confirmDialog, openLayer, busy } from './ui/kit.js';
 import * as overview from './ui/page-overview.js';
 import * as topics from './ui/page-topics.js';
@@ -30,6 +31,7 @@ const save = (obj) => chrome.storage.local.set(obj);
 const state = {
     me: null, sheetId: '', store: null, model: null, loadError: null, loading: false,
     personal: {}, status: {}, runs: [], snapshot: null, autoRun: true,
+    seed: null, seedDismissed: '',
     sites: { metabase: null, uplevel: null },
     route: 'overview',
     topics: { tab: '', filter: 'all', query: '' },
@@ -55,8 +57,11 @@ function teamEmails(m, me) {
 function derive() {
     const m = state.model;
     const me = state.me && state.me.email;
-    const empty = { roles: {}, diffs: [], pending: [], pendingForMe: [], team: me ? [me] : [], senderOf: () => '', candidates: () => [] };
+    const noUpdates = { tabs: [], added: 0, merged: 0, linked: 0, retired: 0, fresh: 0, renamed: 0 };
+    const empty = { roles: {}, diffs: [], pending: [], pendingForMe: [], team: me ? [me] : [], senderOf: () => '', candidates: () => [], updates: noUpdates, updatesDismissed: false };
     if (!m || !me) return empty;
+    const updates = state.seed ? pendingUpdates(state.seed, m.tabs) : noUpdates;
+    const updatesDismissed = !!state.seed && state.seedDismissed === `${state.sheetId}|${state.seed.version}`;
     const roles = myRoles(m.tabs, me);
     const snapOk = state.snapshot && state.snapshot.email === me && state.snapshot.sheetId === state.sheetId;
     const diffs = snapOk ? diffRoles(state.snapshot.roles, roles) : [];
@@ -67,7 +72,7 @@ function derive() {
     const candidates = (d) => d.candidates.split(',').map((x) => x.trim()).filter(Boolean);
     const pending = m.decisions.list.filter((d) => !d.tab);
     const pendingForMe = pending.filter((d) => candidates(d).some((t) => senderOf(t, d.topic) === me));
-    return { roles, diffs, pending, pendingForMe, team: teamEmails(m, me), senderOf, candidates };
+    return { roles, diffs, pending, pendingForMe, team: teamEmails(m, me), senderOf, candidates, updates, updatesDismissed };
 }
 
 // ---------- Loading ----------
@@ -196,7 +201,7 @@ ctx.ops.createSheet = async (btn) => {
     });
     if (!ok) return;
     await busy(btn, async () => {
-        const seed = await (await fetch(chrome.runtime.getURL('seed/topics.json'))).json();
+        const seed = state.seed || await loadSeed();
         const id = await SheetStore.create(sheetsApi, seed, state.me.email);
         state.sheetId = id;
         await save({ sheetId: id });
@@ -289,6 +294,34 @@ ctx.ops.saveCells = async (changes, message = 'Saved') => {
     toast(message);
 };
 
+/** Apply the bundled topic list to the team sheet. Returns true when it worked. */
+ctx.ops.updateTopics = async () => {
+    const me = state.me.email;
+    try {
+        const before = myRoles(state.model.tabs, me);
+        const done = await state.store.updateTopics(state.seed);
+        await reload();
+        if (state.model) {
+            state.snapshot = snap(absorbOwnChange(state.snapshot && state.snapshot.roles, before, myRoles(state.model.tabs, me)));
+            await save({ snapshot: state.snapshot });
+        }
+        render();
+        const added = done.reduce((n, t) => n + t.added.length, 0);
+        toast(done.length ? `Added ${added} topics to ${done.length === 1 ? done[0].tab : `${done.length} tabs`}` : 'The topic lists were already up to date');
+        return true;
+    } catch (e) {
+        toast(String((e && e.message) || e), 'bad');
+        return false;
+    }
+};
+
+ctx.ops.dismissTopicUpdate = async () => {
+    state.seedDismissed = `${state.sheetId}|${state.seed.version}`;
+    await save({ seedDismissed: state.seedDismissed });
+    render();
+    toast('Hidden for now. Review it any time in Settings.');
+};
+
 ctx.ops.ackChanges = async () => {
     state.snapshot = snap(myRoles(state.model.tabs, state.me.email));
     await save({ snapshot: state.snapshot });
@@ -364,8 +397,14 @@ async function poll() {
     if (live) mount(live, overview.runBlock(ctx));
 }
 
+async function loadSeed() {
+    return (await fetch(chrome.runtime.getURL('seed/topics.json'))).json();
+}
+
 (async function boot() {
-    const l = await local(['sheetId', 'personal', 'snapshot', 'runs', 'autoRun', 'lastRun']);
+    const l = await local(['sheetId', 'personal', 'snapshot', 'runs', 'autoRun', 'lastRun', 'seedDismissed']);
+    state.seed = await loadSeed().catch(() => null);
+    state.seedDismissed = l.seedDismissed || '';
     state.sheetId = l.sheetId || '';
     state.personal = l.personal || {};
     state.snapshot = l.snapshot || null;

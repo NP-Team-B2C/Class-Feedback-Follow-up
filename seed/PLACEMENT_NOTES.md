@@ -63,3 +63,34 @@ Generated 2026-11-30 from the 222 topics in `owners.csv`. 213 topics are placed 
   - Essentials of Probability: no data found.
   - Four PwC x IK Agentic AI Accelerator topics: that program has no tab.
 - **EdgeUP** has no tab. Its cohorts appear on some ML and agentic sessions, and those topics are placed by their main program.
+
+## Update of 2026-12-01: latest agentic and India KYPs
+
+The agentic tabs and **India - Transformative GenAI** now list the latest KYP module names, and **FDE** gains the FDE-only classes Uplevel scheduled from December 2026. Sources:
+
+- **US:**
+  - Applied Agentic AI for Software Engineers, "From Sept 2026" (3419897890). The Data Engineers KYP (3292463190) has the same modules.
+  - Engineering Managers (3289710597).
+  - PMs (3292463105), TPMs (3291840519) and Generic (3291840600). All three share one curriculum.
+- **India:** the 18 "Transformative GenAI & Agentic AI + Interview Lab India : 2026 KYP-<role>" pages of 30 Nov 2026. Every page in a track (Pro, Low or No code) has the same agentic modules.
+- **Uplevel topic names** (Metabase, aggregate queries only), cohort by cohort:
+  - Only the US SWE cohorts of Early-Nov, 2nd Mid-Nov and Early-Dec 2026 have Uplevel's new week 5–10 topics.
+  - All other cohorts still use the old names, India and FDE included. So do US SWE cohorts from 2nd Mid-Dec 2026 on.
+  - Weeks 1–4 and the capstone keep their old Uplevel names even on the new curriculum.
+  - Week 3, "Advanced RAG & Context Engineering", is filed under "RAG Powered Knowledge Agents".
+
+How the old names are kept:
+- `alsoMatches` lists the Uplevel names each KYP topic is still filed under. They go in the sheet's **Also matches** column, so those ratings reach the KYP topic's row.
+- Old modules with no place in the new KYP are `retired`. They sit in **Older curriculum** with the people they had.
+- Weeks the new KYPs merged go to one row. For example, "Multi-Agent Systems & Graph Engineering", "Production Deployment" and "Multi Agent System" all match "Multi-Agent Systems, Graph Engineering & Production Deployment".
+
+Decisions worth checking:
+- **India now lists its full curriculum.** Before, it listed only India-only names. India SWE, EM and PM/TPM classes still use the US Uplevel names, so those names now point to two tabs.
+  - If the India and US Senders are the same person, nothing changes.
+  - If they differ, Outreach asks once per class name. India class names differ by instructor, and the cohorts are shown.
+- **India Low-code and No-code** share their first five modules, so these sit in a "Low-code & No-code" section. The old sections were renamed with their Sender and CC: SWE (Pro-code) → Pro-code, EM → Low-code, Tech Professionals → No-code.
+- **India No-code interview prep:** its four weeks are matched to the US PM/TPM topics in **Agentic Interview Prep**, through Also matches. Uplevel files them under the US names.
+- **No Uplevel topic yet:**
+  - US floaters: "AI-Assisted Coding & Software Engineering" and "Agentic System Design: Architecture & Trade-offs".
+  - "Orchestration Patterns & Deployment" and "Multi-Agent Orchestration II".
+  - When Uplevel creates them under other names, those names show up under Topics not in any tab. Add them to Also matches.

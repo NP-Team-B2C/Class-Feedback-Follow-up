@@ -1,5 +1,6 @@
 import { ALL_TOPICS } from '../lib/config.js';
 import { normKey, isEmail, splitEmails } from '../lib/text.js';
+import { OLDER } from '../lib/topic-sync.js';
 import { html, mount, icon, avatar, person, people, nobody, segmented, openLayer, confirmDialog, nameOf, plural } from './kit.js';
 import { needsSetup } from './page-overview.js';
 
@@ -30,11 +31,11 @@ function target(ctx, tab, row) {
     if (!t) throw new Error(`Tab "${tab}" is no longer in the sheet. Refresh and try again.`);
     const r = Number(row);
     for (const [section, d] of t.defaults) {
-        if (d.row === r) return { tab, row: r, section, topic: ALL_TOPICS, isSection: true, ownSender: d.sender, ownCc: d.cc, sender: d.sender, cc: d.cc, def: null };
+        if (d.row === r) return { tab, row: r, section, topic: ALL_TOPICS, isSection: true, aliases: [], ownSender: d.sender, ownCc: d.cc, sender: d.sender, cc: d.cc, def: null };
     }
     const e = t.entries.find((x) => x.row === r);
     if (!e) throw new Error('That row moved in the sheet. Refresh and try again.');
-    return { tab, row: r, section: e.section, topic: e.topic, isSection: false, ownSender: e.ownSender, ownCc: e.ownCc, sender: e.sender, cc: e.cc, def: t.defaults.get(e.section) || null };
+    return { tab, row: r, section: e.section, topic: e.topic, isSection: false, aliases: e.aliases || [], ownSender: e.ownSender, ownCc: e.ownCc, sender: e.sender, cc: e.cc, def: t.defaults.get(e.section) || null };
 }
 const cell = (t, field, value) => ({ tab: t.tab, row: t.row, section: t.section, topic: t.topic, field, value });
 const label = (t) => (t.isSection ? `all topics in ${t.section}` : t.topic);
@@ -46,6 +47,7 @@ function topicRow(e, me, showWhere) {
     return html`<div class="topic-row" data-action="edit" data-tab="${e.tab}" data-row="${e.row}" tabindex="0" role="button" aria-label="Edit ${e.topic}">
         <div>
             <div class="topic-name">${e.topic}</div>
+            ${e.aliases && e.aliases.length ? html`<div class="topic-alias" title="Ratings under these names also come here">Also matches: ${e.aliases.join(" · ")}</div>` : ""}
             ${showWhere ? html`<div class="topic-tab">${e.tab} · ${e.section}</div>` : ''}
         </div>
         <div>${e.sender
@@ -75,8 +77,61 @@ function sectionCard(t, section, entries, total, me) {
                 </div>
                 <button class="btn sm" data-action="edit" data-tab="${t.name}" data-row="${d.row}">${icon('pencil', 'xs')} Edit section</button>` : ''}
         </div>
+        ${normKey(section) === normKey(OLDER) ? html`<div class="section-note">Topics from earlier KYPs, kept while older cohorts still have these classes. Low ratings on them still reach the Sender shown.</div>` : ''}
         ${entries.length ? html`${colHead}${entries.map((e) => topicRow(e, me, false))}` : html`<div class="row small muted">${total ? 'No topics match this filter.' : 'No topics in this section yet. Add them in the sheet.'}</div>`}
     </section>`;
+}
+
+// ---------- Topic list updates (new KYPs) ----------
+
+/** Shown when the topic list bundled with Outreach has news for the team sheet. */
+export function updateBanner(ctx, { compact = false } = {}) {
+    const u = ctx.d.updates;
+    if (!u.tabs.length || (!compact && ctx.d.updatesDismissed)) return '';
+    const tabs = u.tabs.length === 1 ? u.tabs[0].tab : plural(u.tabs.length, 'tab');
+    return html`<div class="banner info update-banner${compact ? ' compact' : ''}">
+        <div class="row-icon">${icon('sparkle', 'sm')}</div>
+        <div style="flex:1;min-width:0">
+            <div class="banner-title">New topics from the latest KYPs</div>
+            <div class="banner-text">${[u.fresh ? plural(u.fresh, 'new topic') : '', u.renamed ? `${u.renamed} renamed` : '', u.retired ? `${u.retired} to move to “${OLDER}”` : ''].filter(Boolean).join(', ')} in ${tabs}. Senders and CCs are kept.</div>
+        </div>
+        <div class="row-flex" style="flex-wrap:nowrap">
+            ${compact ? '' : html`<button class="btn sm quiet" data-action="dismiss-update">Not now</button>`}
+            <button class="btn sm primary" data-action="review-update">Review</button>
+        </div>
+    </div>`;
+}
+
+export function openUpdateDialog(ctx) {
+    const u = ctx.d.updates;
+    if (!u.tabs.length) return;
+    const me = ctx.me();
+    const who = (e) => (e === me ? 'you' : nameOf(e));
+    const { box, close } = openLayer(html`
+        <h2 class="dialog-title">Update the topic lists</h2>
+        <p class="dialog-text">From the KYPs as of ${ctx.state.seed.version || 'the latest update'}. Topics get their latest KYP names. Where Uplevel still uses an older name or a typo, that name stays linked to the topic, so ratings keep arriving and the topic keeps its Sender and CC. Topics no longer in the KYP move to “${OLDER}” at the bottom of their tab, with the same people. Nothing is deleted.</p>
+        <div class="update-list">${u.tabs.map((t) => html`
+            <section class="update-tab">
+                <div class="update-tab-name">${t.tab}<span class="faint small">${[t.added.some((a) => !a.merged.length) ? ` · ${t.added.filter((a) => !a.merged.length).length} new` : '', t.added.some((a) => a.merged.length) ? ` · ${t.added.filter((a) => a.merged.length).length} renamed` : '', t.retired.length ? ` · ${t.retired.length} older` : ''].join('')}</span></div>
+                <ul class="update-items">${t.added.map((a) => html`<li><span class="pill ${a.merged.length ? '' : 'good'}">${a.merged.length ? 'Renamed' : 'New'}</span><span class="update-topic" title="${a.topic}">${a.topic}</span><span class="faint small update-meta">${a.merged.length ? `was ${a.merged.join(', ')}` : a.section}${a.shownSender || a.sender ? ` · Sender ${who(a.shownSender || a.sender)}` : ''}</span></li>`)}
+                ${t.linked.map((l) => html`<li><span class="pill">Linked</span><span class="update-topic">${l.topic}</span><span class="faint small update-meta">also matches ${l.aliases.join(', ')}</span></li>`)}
+                ${t.retired.map((r) => html`<li><span class="pill">Older</span><span class="update-topic muted">${r.topic}</span></li>`)}</ul>
+            </section>`)}</div>
+        <div class="dialog-actions" style="margin-top:18px">
+            <button class="btn" data-x="no">Cancel</button>
+            <button class="btn primary" data-x="yes" autofocus>Update the sheet</button>
+        </div>`, { kind: 'dialog wide' });
+    box.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-x]');
+        if (!b) return;
+        if (b.dataset.x === 'no') { close(); return; }
+        if (b.classList.contains('busy')) return;
+        b.classList.add('busy');
+        b.textContent = 'Updating…';
+        const ok = await ctx.ops.updateTopics();
+        if (ok) close();
+        else { b.classList.remove('busy'); b.textContent = 'Try again'; }
+    });
 }
 
 function tabView(ctx, t) {
@@ -111,7 +166,7 @@ function searchView(ctx, q) {
     const f = ctx.state.topics.filter;
     const hits = [];
     for (const t of ctx.state.model.tabs) {
-        const rows = t.entries.filter((e) => (e.topic.toLowerCase().includes(q) || e.section.toLowerCase().includes(q) || t.name.toLowerCase().includes(q)) && FILTERS[f](e, me));
+        const rows = t.entries.filter((e) => (e.topic.toLowerCase().includes(q) || (e.aliases || []).some((a) => a.toLowerCase().includes(q)) || e.section.toLowerCase().includes(q) || t.name.toLowerCase().includes(q)) && FILTERS[f](e, me));
         if (rows.length) hits.push({ t, rows });
     }
     const n = hits.reduce((a, h) => a + h.rows.length, 0);
@@ -151,6 +206,7 @@ export function render(ctx) {
             </div>
             <div class="search">${icon('search', 'sm')}<input class="input" id="topic-search" type="search" placeholder="Search all topics" value="${ts.query}" data-input="topic-search" autocomplete="off"></div>
         </header>
+        ${updateBanner(ctx)}
         <div class="topics-layout">
             <nav class="card tablist" aria-label="Program tabs">
                 ${groups.map((g) => html`<div class="tablist-group">${g.name}</div>${g.items.map((it) => {
@@ -180,6 +236,7 @@ function openEditor(ctx, t) {
         <div class="drawer-head">
             <div class="eyebrow">${t.tab} · ${t.section}</div>
             <h2 class="drawer-title">${t.isSection ? `All topics in ${t.section}` : t.topic}</h2>
+            ${!t.isSection && t.aliases.length ? html`<p class="hint" style="margin:6px 0 0">Also gets ratings for classes named ${t.aliases.map((a) => `“${a}”`).join(", ")}. Change these in the sheet’s Also matches column.</p>` : ""}
             ${t.isSection ? html`<p class="hint" style="margin:6px 0 0">Applies to every topic in this section. A topic's own Sender replaces it; a topic's own CC is added to it.</p>` : ''}
             <button class="btn icon-only quiet drawer-close" data-x="close" aria-label="Close">${icon('x')}</button>
         </div>
@@ -335,6 +392,8 @@ export function actions(ctx) {
             if (again) { again.focus(); again.setSelectionRange(pos, pos); }
         },
         edit: (el) => openEditor(ctx, target(ctx, el.dataset.tab, el.dataset.row)),
+        'review-update': () => openUpdateDialog(ctx),
+        'dismiss-update': () => ctx.ops.dismissTopicUpdate(),
         take: async (el) => {
             const t = target(ctx, el.dataset.tab, el.dataset.row);
             const me = ctx.me();

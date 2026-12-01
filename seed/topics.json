@@ -1,6 +1,6 @@
 {
-  "generated": "2026-11-30",
-  "source": "owners.csv (180 days) + KYPs",
+  "generated": "2026-12-01",
+  "source": "owners.csv (180 days) + KYPs; agentic and India Transformative tabs from the KYPs of Nov 2026 and Uplevel class topics",
   "tabs": [
     {
       "name": "DSA",
@@ -291,26 +291,78 @@
         {
           "name": "Core modules",
           "topics": [
-            "Agentic AI Foundations and Reflex Agents",
-            "RAG Powered Knowledge Agents",
-            "Multi Agent System",
-            "Multi-Agent Systems & Graph Engineering",
-            "Conversational & Multimodal Agent - SWE",
-            "Agent Communication Protocols - SWE",
-            "Hybrid Search and Retreival",
-            "Safe, Evaluated and Cost Optimized Agents",
-            "Fine-Tuning & Domain Adaptation - SWE",
-            "Fine-Tuning & Domain Adaptation"
+            "Agent Foundations: LLMs, Tools, ReAct & Context",
+            "RAG Foundations & Knowledge Agents",
+            "Advanced RAG & Context Engineering",
+            "Hybrid Search & Retrieval Engineering",
+            "Multi-Agent Systems, Graph Engineering & Production Deployment",
+            "Agent Interoperability: MCP, A2A & Google ADK",
+            "Agent Evaluation & Quality Engineering",
+            "Harness Engineering for Reliable Agent Development",
+            "Agent Engineering & Loop Engineering",
+            "LLMOps & AgentOps: Production Operations, Reliability & Optimization"
           ]
         },
         {
           "name": "Capstone",
           "topics": [
-            "Capstone Enterprise Multi-Agent System - 1",
-            "Capstone Enterprise Multi-Agent System - 2"
+            "Agentic AI Capstone: Architecture & Build",
+            "Agentic AI Capstone: Productionization & Validation"
+          ]
+        },
+        {
+          "name": "Floater sessions",
+          "topics": [
+            "Conversational Audio & Multimodal Agents",
+            "Fine-Tuning & Domain Adaptation",
+            "AI-Assisted Coding & Software Engineering",
+            "Agentic System Design: Architecture & Trade-offs"
           ]
         }
-      ]
+      ],
+      "alsoMatches": {
+        "Agent Foundations: LLMs, Tools, ReAct & Context": [
+          "Agentic AI Foundations and Reflex Agents"
+        ],
+        "RAG Foundations & Knowledge Agents": [
+          "RAG Powered Knowledge Agents"
+        ],
+        "Hybrid Search & Retrieval Engineering": [
+          "Hybrid Search and Retreival"
+        ],
+        "Multi-Agent Systems, Graph Engineering & Production Deployment": [
+          "Multi-Agent Systems & Graph Engineering",
+          "Production Deployment",
+          "Multi Agent System"
+        ],
+        "Agent Interoperability: MCP, A2A & Google ADK": [
+          "Agent Communication Protocols - SWE"
+        ],
+        "Agent Evaluation & Quality Engineering": [
+          "Safe, Evaluated and Cost Optimized Agents"
+        ],
+        "Agentic AI Capstone: Architecture & Build": [
+          "Capstone Enterprise Multi-Agent System - 1"
+        ],
+        "Agentic AI Capstone: Productionization & Validation": [
+          "Capstone Enterprise Multi-Agent System - 2"
+        ],
+        "Conversational Audio & Multimodal Agents": [
+          "Conversational & Multimodal Agent - SWE"
+        ],
+        "Fine-Tuning & Domain Adaptation": [
+          "Fine-Tuning & Domain Adaptation - SWE"
+        ]
+      },
+      "retired": [
+        "Domain Specific Vertical Agents - SWE",
+        "Summarization and Recommendation Agents"
+      ],
+      "notes": {
+        "Advanced RAG & Context Engineering": "Uplevel files these classes under \"RAG Powered Knowledge Agents\", so their ratings go to RAG Foundations & Knowledge Agents",
+        "AI-Assisted Coding & Software Engineering": "No Uplevel topic with this name yet",
+        "Agentic System Design: Architecture & Trade-offs": "No Uplevel topic with this name yet"
+      }
     },
     {
       "name": "Agentic - Low-code",
@@ -322,18 +374,36 @@
             "RAG Knowledge Agents",
             "Multi-Agent Orchestration",
             "Conversational & Multimodal Agents",
-            "Specialized Domain Agents",
-            "Evaluating and Optimizing Agents",
+            "Agentic Workflow Management",
+            "Evaluating & Operationalizing Agents",
             "Technical Fine-Tuning & Integration"
           ]
         },
         {
           "name": "Capstone",
           "topics": [
-            "Capstone Project EM - 1"
+            "Capstone: Enterprise Multi-Agent System"
+          ]
+        },
+        {
+          "name": "Floater sessions",
+          "topics": [
+            "LLMOps Part 1: Operating AI Systems in Production",
+            "LLMOps Part 2: Production Readiness"
           ]
         }
-      ]
+      ],
+      "alsoMatches": {
+        "Agentic Workflow Management": [
+          "Specialized Domain Agents"
+        ],
+        "Evaluating & Operationalizing Agents": [
+          "Evaluating and Optimizing Agents"
+        ],
+        "Capstone: Enterprise Multi-Agent System": [
+          "Capstone Project EM - 1"
+        ]
+      }
     },
     {
       "name": "Agentic - No-code",
@@ -344,26 +414,40 @@
             "Agentic Fundamentals (Reflex → Reasoning)",
             "RAG Knowledge Agents",
             "Multi-Agent Orchestration",
+            "Orchestration Patterns & Deployment",
             "Conversational & Multimodal Agents",
             "AI Product Architecture",
-            "Evaluating and Optimizing Agents",
-            "Personalization & Fine-Tuning of Agents",
-            "Specialized Domain Agents",
-            "Technical Fine-Tuning & Integration",
-            "Evaluation & Optimizing AI Agents",
-            "Agentic AI Workshop"
+            "LLM Evaluation & Optimization",
+            "Personalization & Fine-Tuning of Agents"
           ]
         },
         {
           "name": "Capstone",
           "topics": [
-            "Capstone Project Week 1",
-            "Capstone Project Week 2",
-            "PM : Capstone Project 2",
-            "TPM : Capstone Project - 2"
+            "Capstone: End-to-End Agentic AI Product"
           ]
         }
-      ]
+      ],
+      "alsoMatches": {
+        "LLM Evaluation & Optimization": [
+          "Evaluating and Optimizing Agents",
+          "Evaluation & Optimizing AI Agents"
+        ],
+        "Capstone: End-to-End Agentic AI Product": [
+          "Capstone Project Week 1",
+          "Capstone Project Week 2",
+          "PM : Capstone Project 2",
+          "TPM : Capstone Project - 2"
+        ]
+      },
+      "retired": [
+        "Specialized Domain Agents",
+        "Technical Fine-Tuning & Integration",
+        "Agentic AI Workshop"
+      ],
+      "notes": {
+        "Orchestration Patterns & Deployment": "Part 2 of Multi-Agent Orchestration. No Uplevel topic with this name yet"
+      }
     },
     {
       "name": "Agentic Interview Prep",
@@ -386,41 +470,142 @@
             "Scaling & Shipping AI Systems"
           ]
         }
-      ]
+      ],
+      "alsoMatches": {
+        "Agentic Text-to-SQL: Reliable Data Reasoning Systems": [
+          "Agentic Text-to-SQL: Reliable Data Reasoning"
+        ],
+        "Agentic System Design": [
+          "Agentic System Design: RAG, Tools, Memory & Orchestration"
+        ],
+        "Evaluation, Safety & Governance in AI": [
+          "Evaluation, Safety, Governance & ROI"
+        ],
+        "Scaling & Shipping AI Systems": [
+          "Production Readiness, LLMOps & Launch Execution"
+        ]
+      }
     },
     {
       "name": "India - Transformative GenAI",
       "sections": [
         {
-          "name": "SWE (Pro-code)",
+          "name": "Pro-code",
           "topics": [
-            "Python for Gen AI",
-            "Safe, Evaluated & Cost-Optimized Agents",
+            "Agentic AI Foundations & Reflex Agents",
+            "RAG Foundations & Knowledge Agents",
+            "Advanced RAG & Context Engineering",
+            "Hybrid Search & Retrieval",
             "Multi-Agent Systems",
-            "Build Your Advanced Agent",
-            "Conversational Audio Bot Project",
-            "Designing Robust and Scalable AI Systems for Modern Applications"
+            "Agent Communication Protocols (MCP, A2A, Google ADK)",
+            "Agent Observability, Evaluation & Safety",
+            "Harness Engineering for Reliable Agent Development",
+            "Agent Engineering & Loop Engineering",
+            "LLMOps & AgentOps: Production Operations, Reliability & Optimization",
+            "Capstone: Enterprise Multi-Agent System",
+            "Multimodal Conversational System",
+            "Fine-Tuning & Domain Adaptation",
+            "AI-Assisted Coding & Software Engineering",
+            "Agentic System Design: Architecture & Trade-offs"
           ]
         },
         {
-          "name": "Tech Professionals (Low/No-code)",
+          "name": "Low-code & No-code",
           "topics": [
-            "LLM Architecture & Pre-training LLMs",
-            "Building Applications with LLMs & Agents - Lite",
-            "Build Your Advanced Agents - Low Code",
-            "Automated Data Insight Generator",
-            "Evaluating AI Agents and Optimizing their Performance",
-            "Evaluation & Optimizing AI Agents: Performance & Cost Efficiency",
-            "Capstone Project"
+            "Agentic Fundamentals (Reflex → Reasoning)",
+            "RAG Knowledge Agents",
+            "Multi-Agent Orchestration I",
+            "Multi-Agent Orchestration II",
+            "Conversational & Multimodal Agents"
           ]
         },
         {
-          "name": "EM",
+          "name": "Low-code",
           "topics": [
-            "Week 1 Agentic Fundamentals (Reflex → Reasoning)"
+            "Agentic Workflow Management (Specialized Domain Agent)",
+            "Evaluating & Operationalizing AI Agents",
+            "Optimizing & Fine-Tuning Agents",
+            "Capstone Project – End-to-End Multi-Agent System",
+            "LLMOps Part 1: Operating AI Systems in Production",
+            "LLMOps Part 2: Production Readiness"
+          ]
+        },
+        {
+          "name": "No-code",
+          "topics": [
+            "AI Product Architecture",
+            "Evaluating & Optimizing AI Agents",
+            "Personalization & Fine-Tuning of Agents",
+            "Capstone Project – End-to-End Agentic AI Product"
           ]
         }
-      ]
+      ],
+      "alsoMatches": {
+        "Agentic AI Foundations & Reflex Agents": [
+          "Agentic AI Foundations and Reflex Agents"
+        ],
+        "RAG Foundations & Knowledge Agents": [
+          "RAG Powered Knowledge Agents"
+        ],
+        "Hybrid Search & Retrieval": [
+          "Hybrid Search and Retreival"
+        ],
+        "Multi-Agent Systems": [
+          "Multi Agent System"
+        ],
+        "Agent Communication Protocols (MCP, A2A, Google ADK)": [
+          "Agent Communication Protocols - SWE"
+        ],
+        "Agent Observability, Evaluation & Safety": [
+          "Safe, Evaluated & Cost-Optimized Agents"
+        ],
+        "Agentic Fundamentals (Reflex → Reasoning)": [
+          "Week 1 Agentic Fundamentals (Reflex → Reasoning)"
+        ],
+        "Multi-Agent Orchestration I": [
+          "Multi-Agent Orchestration"
+        ],
+        "Agentic Workflow Management (Specialized Domain Agent)": [
+          "Specialized Domain Agents"
+        ],
+        "Evaluating & Operationalizing AI Agents": [
+          "Evaluating and Optimizing Agents"
+        ],
+        "Optimizing & Fine-Tuning Agents": [
+          "Technical Fine-Tuning & Integration"
+        ],
+        "Evaluating & Optimizing AI Agents": [
+          "Evaluating AI Agents and Optimizing their Performance",
+          "Evaluation & Optimizing AI Agents: Performance & Cost Efficiency"
+        ]
+      },
+      "retired": [
+        "Python for Gen AI",
+        "Build Your Advanced Agent",
+        "Conversational Audio Bot Project",
+        "Designing Robust and Scalable AI Systems for Modern Applications",
+        "LLM Architecture & Pre-training LLMs",
+        "Building Applications with LLMs & Agents - Lite",
+        "Build Your Advanced Agents - Low Code",
+        "Automated Data Insight Generator",
+        "Capstone Project"
+      ],
+      "renamedSections": {
+        "Pro-code": [
+          "SWE (Pro-code)"
+        ],
+        "Low-code": [
+          "EM"
+        ],
+        "No-code": [
+          "Tech Professionals (Low/No-code)"
+        ]
+      },
+      "notes": {
+        "Advanced RAG & Context Engineering": "Uplevel files these classes under \"RAG Powered Knowledge Agents\", so their ratings go to RAG Foundations & Knowledge Agents",
+        "Multimodal Conversational System": "India SWE classes are filed under \"Conversational & Multimodal Agents\" (Low-code & No-code section)",
+        "Multi-Agent Orchestration II": "No Uplevel topic with this name yet"
+      }
     },
     {
       "name": "FDE",
@@ -434,7 +619,13 @@
             "FDE - API, MCP Server and RBAC",
             "FDE - Evals, Observability, Platform Reliability and Handover",
             "FDE - Claude Workshop",
-            "FDE - Project Outline Session"
+            "FDE - Project Outline Session",
+            "FDE - Agentic Foundations",
+            "FDE - RAG & Context Engineering",
+            "FDE - Single & Multi-Agent Systems",
+            "FDE - Agent Communication Protocols",
+            "FDE - Observability & Evaluation",
+            "FDE - Harness & Looping"
           ]
         },
         {
@@ -464,6 +655,7 @@
           "name": "Interview prep",
           "topics": [
             "FDE - Behavioral and Procurement - Security Interviews",
+            "FDE - Decomposition and Case Study Interviews",
             "Agentic Research Systems: Planning, Tools & Guardrails",
             "Agentic Text-to-SQL: Reliable Data Reasoning Systems",
             "Multi-Agent Systems: Coordination & Shared Intelligence",
@@ -611,5 +803,6 @@
       "topic": "Using MCP to augment capbilities of Agents",
       "reason": "Only the PwC x IK Agentic AI Accelerator (B2B) cohorts had these classes; there is no tab for that program."
     }
-  ]
+  ],
+  "version": "2026-12-01"
 }

@@ -41,8 +41,40 @@ test('every recent class topic is placed or listed as unplaced', { skip: !exists
     const topics = lines.map((l) => (l.match(/^"((?:[^"]|"")*)"/) || [, l.split(',')[0]])[1].replace(/""/g, '"'));
     const covered = new Set([
         ...seed.tabs.flatMap((t) => t.sections.flatMap((s) => s.topics)),
+        ...seed.tabs.flatMap((t) => t.retired || []),
+        ...seed.tabs.flatMap((t) => Object.values(t.alsoMatches || {}).flat()),
         ...seed.unplaced.map((u) => u.topic),
     ]);
     const missing = topics.filter((t) => !covered.has(t));
     assert.deepEqual(missing, []);
+});
+
+test('retired, alsoMatches and renamedSections entries are consistent', () => {
+    for (const t of seed.tabs) {
+        const current = new Set(t.sections.flatMap((s) => s.topics.map(normKey)));
+        const retired = new Set((t.retired || []).map(normKey));
+        for (const r of retired) assert.ok(!current.has(r), `"${r}" is both current and retired in ${t.name}`);
+        const names = new Set();
+        for (const [topic, olds] of Object.entries(t.alsoMatches || {})) {
+            assert.ok(current.has(normKey(topic)), `alsoMatches key "${topic}" is not a current topic in ${t.name}`);
+            for (const o of olds) {
+                assert.ok(!current.has(normKey(o)), `Also-matches name "${o}" is also a current topic in ${t.name}`);
+                assert.ok(!names.has(normKey(o)), `Also-matches name "${o}" is listed twice in ${t.name}`);
+                names.add(normKey(o));
+            }
+        }
+        const sections = new Set(t.sections.map((s) => normKey(s.name)));
+        for (const neu of Object.keys(t.renamedSections || {})) assert.ok(sections.has(normKey(neu)), `renamedSections target "${neu}" is not a section of ${t.name}`);
+    }
+});
+
+test('a team sheet made from the seed needs no topic update', async () => {
+    const { FakeSheetsApi } = await import('./fake-api.js');
+    const { SheetStore } = await import('../lib/sheet.js');
+    const { pendingUpdates } = await import('../lib/topic-sync.js');
+    const api = new FakeSheetsApi();
+    const id = await SheetStore.create(api, seed, 'me@ik.com');
+    const m = await new SheetStore(api, id, 'me@ik.com').load();
+    assert.deepEqual(m.problems, []);
+    assert.equal(pendingUpdates(seed, m.tabs).tabs.length, 0);
 });

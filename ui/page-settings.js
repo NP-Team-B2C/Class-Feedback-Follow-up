@@ -1,5 +1,5 @@
 import { GOOGLE_CLIENT_ID, METABASE_URL, UPLEVEL_URL } from '../lib/config.js';
-import { html, icon, avatar, nameOf, toast, whenLong, relative } from './kit.js';
+import { html, icon, avatar, nameOf, toast, whenLong, relative, plural } from './kit.js';
 
 function siteRow(name, glyph, status, url) {
     const text = status === 'ok' ? 'Signed in' : status === 'no' ? 'Not signed in' : 'Not checked yet';
@@ -18,6 +18,23 @@ function modeCard(mode, on, glyph, title, text, tag) {
         <div class="small muted">${text}</div>
         ${tag ? html`<span class="pill good" style="align-self:flex-start">${tag}</span>` : ''}
     </button>`;
+}
+
+function topicListRow(ctx) {
+    const u = ctx.d.updates;
+    const v = ctx.state.seed.version;
+    if (!u.tabs.length) {
+        return html`<div class="row">
+            <div class="row-icon good">${icon('check', 'sm')}</div>
+            <div class="row-main"><div class="row-title">Topic lists are up to date</div><div class="row-sub">Matches the KYPs${v ? ` as of ${v}` : ''}</div></div>
+        </div>`;
+    }
+    return html`<div class="row">
+        <div class="row-icon">${icon('sparkle', 'sm')}</div>
+        <div class="row-main"><div class="row-title">New topics from the latest KYPs</div>
+            <div class="row-sub">${[u.fresh ? plural(u.fresh, 'new topic') : '', u.renamed ? `${u.renamed} renamed` : '', u.retired ? `${u.retired} to move to Older curriculum` : ''].filter(Boolean).join(', ')} in ${plural(u.tabs.length, 'tab')}${v ? ` · KYPs as of ${v}` : ''}</div></div>
+        <button class="btn sm primary" data-action="review-update">Review</button>
+    </div>`;
 }
 
 export function render(ctx) {
@@ -64,6 +81,7 @@ export function render(ctx) {
                     <button class="btn ${s.sheetId ? '' : 'primary'}" data-action="save-sheet">Save</button>
                 </div>
             </div></div>
+            ${m && s.seed ? topicListRow(ctx) : ''}
             <div class="row">
                 <div class="row-icon gray">${icon('sparkle', 'sm')}</div>
                 <div class="row-main"><div class="row-title">Setting up for the team?</div>

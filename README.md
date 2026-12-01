@@ -21,6 +21,11 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
   - Every topic has one **Sender** (whose Gmail gets the drafts) and a **CC** list.
   - A section's **All topics** row applies to every topic in it. A topic's own Sender
     replaces it, and its own CC adds to it.
+  - Topics carry their latest KYP names. **Also matches** lists the other names the same
+    classes have in Uplevel (older names, typos like "Retreival", India names), so their
+    ratings come to the same row.
+  - Topics from earlier KYPs that Uplevel still schedules sit in **Older curriculum** at the
+    bottom of the tab, still routed.
 - **Topic first.** A class goes to the Sender of its topic.
   - If the topic is in more than one tab with **different** Senders (e.g. "Unsupervised
     Learning" in SwitchUp and ML interview prep), the extension asks those Senders once
@@ -43,6 +48,10 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
 | Drafts or send automatically (your emails only) | Outreach → Settings → How emails go out |
 | Turn automatic runs off | Outreach → Settings → Schedule |
 
+When the KYPs change, the topic list in `seed/topics.json` is updated and pushed. After
+reloading the extension, one person clicks **Topics → Review → Update the sheet**. New topics are
+added, renamed ones keep their Sender and CC, and nothing is deleted.
+
 Template placeholders: `{first_name}` `{full_name}` `{class_name}` `{class_date}` `{topic}`
 `{low_areas}` `{sender_name}`.
 
@@ -56,6 +65,7 @@ Template placeholders: `{first_name}` `{full_name}` `{class_name}` `{class_date}
 
 ```
 npm test              # unit and end-to-end run tests (Node 22+, no dependencies)
+                      # testing the extension by hand: docs/TESTING.md
 node tools/make-key.js    # only if the extension ID ever has to change (then redo the Google redirect URI)
 ```
 
@@ -66,6 +76,6 @@ node tools/make-key.js    # only if the extension ID ever has to change (then re
   - `google.js` handles sign-in, Sheets and Gmail.
   - `sites.js` calls Metabase and Uplevel with the browser's logins.
 - `background.js`: schedule and runs. `dashboard.*` is the app shell and controller, `ui/page-*.js` are its pages, `ui/kit.js` is the small UI kit (templating, icons, dialogs, toasts), `ui.css` the design system (light and dark). `popup.*` is the toolbar popup.
-- `seed/topics.json`: the initial topic placement. `seed/PLACEMENT_NOTES.md` says how it was made.
+- `seed/topics.json`: the topic list per tab (`sections`, plus `alsoMatches`, `retired`, `renamedSections` and `notes` used when updating an existing sheet; see `lib/topic-sync.js`). `seed/PLACEMENT_NOTES.md` says how it was made.
 - `apps-script/ChangeLog.gs`: logs direct sheet edits.
 - `docs/superpowers/`: the design spec and the implementation plan.
