@@ -62,5 +62,5 @@ emailed twice either way.
 ## Before you turn on sending
 
 Read a few drafts first. Then switch **Settings → How emails go out → Send automatically**.
-From then on, your runs send instead of drafting, the Monday and Friday runs included. You can
+From then on, your runs send instead of drafting, your scheduled runs included. You can
 switch back to drafts at any time.

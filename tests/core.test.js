@@ -4,7 +4,7 @@ import { norm, normKey, splitEmails, isEmail, firstName, joinWords, prettyDate, 
 import { rowsToObjects, missingColumns, findLow, cohortsByClass, formatCohorts } from '../lib/ratings.js';
 import { checkTemplate, fillTemplate } from '../lib/template.js';
 import { buildRawEmail } from '../lib/mime.js';
-import { nextSlot, lastSlot } from '../lib/schedule.js';
+import { nextSlot, lastSlot, cleanSlots, slotsOf, describeSlots, isDefaultSlots, parseDay } from '../lib/schedule.js';
 import { COL, QUESTIONS, DEFAULT_SLOTS } from '../lib/config.js';
 
 const Q = Object.keys(QUESTIONS);
@@ -154,4 +154,39 @@ test('schedule: Wednesday → last Monday, next Friday', () => {
     const now = Date.parse('2026-12-02T09:00:00Z');
     assert.equal(new Date(lastSlot(now, DEFAULT_SLOTS)).toISOString(), '2026-11-30T04:30:00.000Z');
     assert.equal(new Date(nextSlot(now, DEFAULT_SLOTS)).toISOString(), '2026-12-04T06:30:00.000Z');
+});
+
+test('schedule: each person can pick their own days and times, or every weekday or every day', () => {
+    const wed = Date.parse('2026-12-02T06:30:00Z'); // Wednesday 12:00 IST
+    const weekdays = [{ day: 'weekdays', hour: 9, minute: 30 }];
+    assert.equal(new Date(nextSlot(wed, weekdays)).toISOString(), '2026-12-03T04:00:00.000Z', 'Thursday 09:30 IST');
+    assert.equal(new Date(lastSlot(wed, weekdays)).toISOString(), '2026-12-02T04:00:00.000Z', 'this morning 09:30 IST');
+    const fri = Date.parse('2026-12-04T13:00:00Z'); // Friday 18:30 IST: the next weekday is Monday
+    assert.equal(new Date(nextSlot(fri, weekdays)).toISOString(), '2026-12-07T04:00:00.000Z');
+    const daily = [{ day: 'daily', hour: 18, minute: 0 }];
+    assert.equal(new Date(nextSlot(fri, daily)).toISOString(), '2026-12-05T12:30:00.000Z', 'Saturday 18:00 IST');
+    // A daily slot and a Friday slot at the same time count once
+    const both = [{ day: 'daily', hour: 18, minute: 0 }, { day: 5, hour: 18, minute: 0 }];
+    assert.equal(lastSlot(fri, both), Date.parse('2026-12-04T12:30:00Z'));
+});
+
+test('schedule: saved times are checked, de-duplicated and put in reading order', () => {
+    assert.deepEqual(cleanSlots([
+        { day: '5', hour: 12, minute: 0 }, { day: 1, hour: 10, minute: 0 }, { day: 1, hour: 10, minute: 0 },
+        { day: 'daily', hour: 7, minute: 15 }, { day: 7, hour: 10, minute: 0 }, { day: 2, hour: 24, minute: 0 }, null,
+    ]), [{ day: 'daily', hour: 7, minute: 15 }, { day: 1, hour: 10, minute: 0 }, { day: 5, hour: 12, minute: 0 }]);
+    assert.deepEqual(cleanSlots([{ day: 0, hour: 9, minute: 0 }, { day: 6, hour: 9, minute: 0 }]).map((s) => s.day), [6, 0], 'Sunday last');
+    assert.equal(parseDay('3'), 3);
+    assert.equal(parseDay('weekdays'), 'weekdays');
+    assert.equal(parseDay('8'), null);
+});
+
+test("schedule: a person's own times, else the team default", () => {
+    assert.deepEqual(slotsOf({}), DEFAULT_SLOTS);
+    assert.deepEqual(slotsOf({ slots: [] }), DEFAULT_SLOTS);
+    assert.deepEqual(slotsOf({ slots: [{ day: 3, hour: 8, minute: 5 }] }), [{ day: 3, hour: 8, minute: 5 }]);
+    assert.ok(isDefaultSlots([{ day: 5, hour: 12, minute: 0 }, { day: 1, hour: 10, minute: 0 }]));
+    assert.equal(describeSlots(DEFAULT_SLOTS), 'Mondays 10:00 and Fridays 12:00');
+    assert.equal(describeSlots([{ day: 'weekdays', hour: 9, minute: 30 }, { day: 6, hour: 11, minute: 0 }, { day: 0, hour: 8, minute: 5 }]),
+        'Every weekday 09:30, Saturdays 11:00 and Sundays 08:05');
 });

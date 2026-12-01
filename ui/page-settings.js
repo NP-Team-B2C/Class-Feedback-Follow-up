@@ -1,5 +1,6 @@
 import { kypDate } from '../lib/topic-sync.js';
-import { GOOGLE_CLIENT_ID, METABASE_URL, UPLEVEL_URL, TEAM_QUESTION_ID } from '../lib/config.js';
+import { GOOGLE_CLIENT_ID, METABASE_URL, UPLEVEL_URL, TEAM_QUESTION_ID, DEFAULT_SLOTS } from '../lib/config.js';
+import { slotsOf, describeSlots, DAY_CHOICES, parseDay, timeText, onDay, isDefaultSlots } from '../lib/schedule.js';
 import { html, icon, avatar, nameOf, toast, whenLong, relative, plural, segmented, getTheme, setTheme } from './kit.js';
 
 function siteRow(name, glyph, hue, status, url) {
@@ -63,6 +64,7 @@ export function render(ctx) {
     const m = s.model;
     const send = s.personal.mode === 'send';
     const next = s.status.nextRun;
+    const slots = slotsOf(s.personal);
     const redirect = `https://${chrome.runtime.id}.chromiumapp.org/`;
     const theme = getTheme();
     return html`<div class="page" style="max-width:780px">
@@ -125,14 +127,27 @@ export function render(ctx) {
         </div></div>
         <div class="group-foot">Only affects topics where you're the Sender. Every email is recorded in the sheet either way, and no learner gets the same email twice.</div>
 
-        <div class="group-title">Schedule</div>
+        <div class="group-title" id="schedule">Schedule</div>
         <div class="group"><div class="row">
             <div class="row-icon hue-orange">${icon('calendar', 'sm')}</div>
             <div class="row-main"><div class="row-title">Run automatically</div>
-                <div class="row-sub">Mondays 10:00 and Fridays 12:00, India time${s.autoRun && next ? ` · next ${whenLong(next)} (${relative(next)})` : ''}</div></div>
+                <div class="row-sub">${s.autoRun ? `${describeSlots(slots)}, India time${next ? ` · next ${whenLong(next)} (${relative(next)})` : ''}` : 'Off: runs happen only when you click Run now'}</div></div>
             <label class="switch"><input type="checkbox" data-change="auto-run" ${s.autoRun ? 'checked' : ''} aria-label="Run automatically"><span></span></label>
-        </div></div>
-        <div class="group-foot">Chrome needs to be open. If it was closed at that time, the run happens when Chrome next opens.</div>
+        </div>
+        ${s.autoRun ? html`${slots.map((slot, i) => html`<div class="row slot-row">
+            <div class="row-icon hue-orange">${icon('clock', 'sm')}</div>
+            <select class="input slot-day" data-change="slot-day" data-i="${i}" aria-label="Day">
+                ${DAY_CHOICES.map((c) => html`<option value="${c.value}" ${c.value === slot.day ? 'selected' : ''}>${c.label}</option>`)}
+            </select>
+            <input class="input slot-time" type="time" value="${timeText(slot)}" data-change="slot-time" data-i="${i}" aria-label="Time, India time">
+            <button class="btn sm quiet" data-action="slot-remove" data-i="${i}" title="${slots.length === 1 ? 'Keep at least one time' : 'Remove this time'}" ${slots.length === 1 ? 'disabled' : ''} aria-label="Remove this time">${icon('x', 'xs')}</button>
+        </div>`)}
+        <div class="row">
+            <button class="btn sm" data-action="slot-add">${icon('plus', 'xs')} Add a time</button>
+            ${isDefaultSlots(slots) ? '' : html`<button class="btn sm quiet" data-action="slot-reset">Back to Mondays 10:00 and Fridays 12:00</button>`}
+        </div>` : ''}
+        </div>
+        <div class="group-foot">Your own times: they don't change anyone else's. India time. Chrome needs to be open; if it was closed at that time, the run happens when Chrome next opens. Each run looks at the last ${m ? m.settings.lookback_days : 7} days of classes, so running more often doesn't email anyone twice.</div>
 
         <div class="group-title">Appearance</div>
         <div class="group"><div class="row">
@@ -186,6 +201,26 @@ export function actions(ctx) {
         'check-sites': (el) => ctx.ops.checkSites(el),
         'set-mode': (el) => ctx.ops.setMode(el.dataset.mode),
         'change:auto-run': (el) => ctx.ops.setAutoRun(el.checked),
+        'change:slot-day': (el) => {
+            const slots = slotsOf(ctx.state.personal).map((x) => ({ ...x }));
+            slots[Number(el.dataset.i)].day = parseDay(el.value);
+            return ctx.ops.setSlots(slots);
+        },
+        'change:slot-time': (el) => {
+            const [hour, minute] = String(el.value).split(':').map(Number);
+            if (!Number.isInteger(hour) || !Number.isInteger(minute)) return null; // cleared: keep the saved time
+            const slots = slotsOf(ctx.state.personal).map((x) => ({ ...x }));
+            Object.assign(slots[Number(el.dataset.i)], { hour, minute });
+            return ctx.ops.setSlots(slots);
+        },
+        'slot-add': () => {
+            const slots = slotsOf(ctx.state.personal);
+            // The first day without a run, at 10:00
+            const free = DAY_CHOICES.find((c) => typeof c.value === 'number' && !slots.some((x) => onDay(x, c.value)));
+            return ctx.ops.setSlots([...slots, { day: free ? free.value : 1, hour: free ? 10 : 15, minute: 0 }]);
+        },
+        'slot-remove': (el) => ctx.ops.setSlots(slotsOf(ctx.state.personal).filter((_, i) => i !== Number(el.dataset.i))),
+        'slot-reset': () => ctx.ops.setSlots(DEFAULT_SLOTS),
         'seg:theme': (value) => { setTheme(value); ctx.render(); },
         copy: async (el) => { await navigator.clipboard.writeText(el.dataset.text); toast('Copied'); },
     };

@@ -77,7 +77,7 @@ export function render(ctx) {
                     </div>
                     ${open ? html`<div class="run-detail">${runDetail(r)}</div>` : ''}
                 </div>`;
-            })}</div>` : html`<div class="empty"><div class="empty-glyph gray">${icon('clock')}</div><h3>No runs yet</h3><p>Runs happen on Mondays 10:00 and Fridays 12:00, or when you click Run now.</p></div>`}
+            })}</div>` : html`<div class="empty"><div class="empty-glyph gray">${icon('clock')}</div><h3>No runs yet</h3><p>Runs happen at your scheduled times (Settings → Schedule), or when you click Run now.</p></div>`}
         </section>
 
         <div class="section-label">Team edits</div>

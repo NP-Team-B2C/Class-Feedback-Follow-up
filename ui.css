@@ -247,6 +247,10 @@ button.pill { border: 0; cursor: pointer; }
 .input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 .input[disabled] { color: var(--text-2); background: var(--fill-2); }
 textarea.input { height: auto; min-height: 300px; padding: 12px 14px; line-height: 1.55; resize: vertical; }
+select.input { padding: 0 8px; cursor: pointer; }
+.slot-row .slot-day { width: 240px; flex: none; }
+.slot-row .slot-time { width: 130px; flex: none; }
+.slot-row .btn { margin-left: auto; }
 .search { position: relative; }
 .search .icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
 .search .input { padding-left: 34px; width: 280px; background: var(--fill-2); border-color: transparent; }

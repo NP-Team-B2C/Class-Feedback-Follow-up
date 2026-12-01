@@ -1,17 +1,17 @@
-// Service worker: the Monday/Friday schedule, catch-up after missed runs, and the run itself.
+// Service worker: each person's run schedule, catch-up after missed runs, and the run itself.
 import { DEFAULT_SLOTS } from './lib/config.js';
 import { sheetsApi, gmail, currentAccount } from './lib/google.js';
 import { createSites } from './lib/sites.js';
 import { SheetStore } from './lib/sheet.js';
 import { runOnce } from './lib/run.js';
-import { lastSlot, nextSlot } from './lib/schedule.js';
+import { lastSlot, nextSlot, slotsOf } from './lib/schedule.js';
 
 const TICK_MINUTES = 15;
 const LOCK_MAX_MS = 45 * 60 * 1000;
 
 async function settings() {
     const s = await chrome.storage.local.get(['sheetId', 'autoRun', 'personal', 'lastScheduledSlot']);
-    return { autoRun: s.autoRun !== false, ...s };
+    return { autoRun: s.autoRun !== false, ...s, slots: slotsOf(s.personal) };
 }
 
 async function setProgress(text) {
@@ -91,7 +91,7 @@ async function maybeRunScheduled() {
     const s = await settings();
     const me = await currentAccount();
     if (!s.autoRun || !s.sheetId || !me) return;
-    const slot = lastSlot(Date.now(), DEFAULT_SLOTS);
+    const slot = lastSlot(Date.now(), s.slots);
     if (s.lastScheduledSlot && s.lastScheduledSlot >= slot) return;
     await chrome.storage.local.set({ lastScheduledSlot: slot });
     await doRun('schedule');
@@ -140,7 +140,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
             return {
                 running: !!running, progress: progress || '',
                 lastRun: local.lastRun || null, sheetId: local.sheetId || '', autoRun: local.autoRun !== false,
-                google: local.google || null, nextRun: nextSlot(Date.now(), DEFAULT_SLOTS),
+                google: local.google || null, nextRun: nextSlot(Date.now(), slotsOf(local.personal)),
                 mode: local.personal && local.personal.mode === 'send' ? 'send' : 'draft',
             };
         }

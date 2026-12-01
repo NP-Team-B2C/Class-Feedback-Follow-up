@@ -95,7 +95,9 @@ Use your normal Chrome profile, the one where you use Gmail, Metabase and Upleve
    - **How emails go out:** start with **Save as drafts**, so emails appear in your Gmail Drafts
      for you to review and send. Once you trust them, you can switch to **Send automatically**.
      This only affects topics where you're the Sender, and it asks you to confirm first.
-   - **Schedule:** leave it on, so it runs on Mondays 10:00 and Fridays 12:00 (India time).
+   - **Schedule:** leave it on. It runs on Mondays 10:00 and Fridays 12:00 (India time) unless
+     you pick your own days and times there: any day, every weekday or every day, as many
+     times as you like. Your times don't change anyone else's.
 4. **Claim your topics.** Go to **Topics**, pick a program on the left (or search), then:
    - **Take** a single topic, or **Take open sections** for the whole tab;
    - **CC me** to be copied on a topic someone else sends;

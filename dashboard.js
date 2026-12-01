@@ -1,14 +1,13 @@
 // Dashboard controller: state, data loading, routing, shared actions. Pages live in ui/page-*.js.
-import { DEFAULT_SLOTS } from './lib/config.js';
 import { connect, disconnect, currentAccount, sheetsApi, sheetIdFrom } from './lib/google.js';
 import { createSites } from './lib/sites.js';
 import { SheetStore } from './lib/sheet.js';
 import { normKey } from './lib/text.js';
 import { myRoles, diffRoles, absorbOwnChange } from './lib/roles.js';
-import { nextSlot } from './lib/schedule.js';
+import { nextSlot, lastSlot, slotsOf, cleanSlots, isDefaultSlots } from './lib/schedule.js';
 import { pendingUpdates, appliedAlready } from './lib/topic-sync.js';
 import { placesOf, entriesAt, needsNewDecision } from './lib/routing.js';
-import { html, mount, icon, avatar, nameOf, toast, confirmDialog, openLayer, busy } from './ui/kit.js';
+import { html, mount, icon, avatar, nameOf, toast, confirmDialog, openLayer, busy, whenLong } from './ui/kit.js';
 import * as overview from './ui/page-overview.js';
 import * as topics from './ui/page-topics.js';
 import * as decisions from './ui/page-decisions.js';
@@ -261,7 +260,7 @@ ctx.ops.setMode = async (mode) => {
     if (mode === 'send') {
         const ok = await confirmDialog({
             title: 'Send emails automatically?',
-            message: 'Runs will send emails to learners straight from your Gmail, with no review step. That includes the Monday and Friday scheduled runs.\n\nYou can switch back to drafts any time.',
+            message: 'Runs will send emails to learners straight from your Gmail, with no review step. That includes your scheduled runs.\n\nYou can switch back to drafts any time.',
             confirm: 'Turn on sending', danger: true,
         });
         if (!ok) return;
@@ -278,6 +277,22 @@ ctx.ops.setAutoRun = async (on) => {
     await refreshStatus();
     render();
     toast(on ? 'Automatic runs are on' : 'Automatic runs are off');
+};
+
+/**
+ * Save this person's run times. Times that already passed today don't trigger a catch-up run:
+ * only the next one counts.
+ */
+ctx.ops.setSlots = async (list) => {
+    const slots = cleanSlots(list);
+    if (!slots.length) throw new Error('Keep at least one time. To stop automatic runs, turn them off instead.');
+    await ctx.ops.savePersonal({ slots: isDefaultSlots(slots) ? null : slots });
+    const { lastScheduledSlot } = await local('lastScheduledSlot');
+    await save({ lastScheduledSlot: Math.max(lastScheduledSlot || 0, lastSlot(Date.now(), slots) || 0) });
+    await refreshStatus();
+    render();
+    const next = state.status.nextRun;
+    toast(next ? `Schedule saved · next run ${whenLong(next)}` : 'Schedule saved');
 };
 
 ctx.ops.savePersonal = async (changes) => {
@@ -441,7 +456,7 @@ async function loadSeed() {
     state.autoRun = l.autoRun !== false;
     state.me = await currentAccount();
     await refreshStatus();
-    if (!state.status.nextRun) state.status.nextRun = nextSlot(Date.now(), DEFAULT_SLOTS);
+    if (!state.status.nextRun) state.status.nextRun = nextSlot(Date.now(), slotsOf(state.personal));
     if (state.me && state.sheetId) {
         state.loading = true;
         render();

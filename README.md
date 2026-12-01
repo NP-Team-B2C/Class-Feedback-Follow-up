@@ -60,7 +60,8 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
 - **Each learner gets one email per class.** Every draft or sent email is recorded in the
   sheet's **Drafted** tab, as Uplevel student IDs only, and claimed there first. So two people never
   email the same learner about the same class.
-- **When:** Mondays 10:00 and Fridays 12:00 India time, while Chrome is open. A missed run
+- **When:** each person picks their own days and times (Settings → Schedule, India time; by
+  default Mondays 10:00 and Fridays 12:00), while Chrome is open. A missed run
   happens the next time Chrome opens. Each run looks at the last 7 days of classes, up to
   yesterday, and skips anyone already done.
 

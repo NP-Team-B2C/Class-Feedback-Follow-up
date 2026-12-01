@@ -1,4 +1,5 @@
 import { METABASE_URL, UPLEVEL_URL } from '../lib/config.js';
+import { slotsOf, describeSlots } from '../lib/schedule.js';
 import { html, icon, whenLong, whenShort, dateShort, relative, greeting, firstWord, nameOf, plural, tabHue } from './kit.js';
 
 export function loadingPage() {
@@ -29,7 +30,7 @@ export function runBlock(ctx) {
             <div class="eyebrow">${s.autoRun ? 'Next automatic run' : 'Automatic runs are off'}</div>
             <div class="hero-when">${s.autoRun && next ? whenLong(next) : 'Only when you run it'}</div>
             <div class="muted">${s.autoRun && next
-                ? `${relative(next)[0].toUpperCase()}${relative(next).slice(1)} · India time · every Monday 10:00 and Friday 12:00`
+                ? html`${relative(next)[0].toUpperCase()}${relative(next).slice(1)} · India time · ${describeSlots(slotsOf(s.personal))} · <a href="#settings" data-go="settings" data-anchor="schedule">Change</a>`
                 : html`Turn them on in <a href="#settings">Settings</a>.`}</div>
             <div class="row-flex" style="margin-top:16px">
                 <a class="pill ${send ? 'warn' : 'accent'}" href="#settings" title="Change in Settings">${icon(send ? 'send' : 'inbox', 'sm')}${send ? 'Sends emails automatically' : 'Saves drafts for you to review'}</a>
