@@ -181,9 +181,9 @@ function onboarding(ctx) {
         <section class="card flush"><div class="list steps">
             ${step(1, meOk, 'Connect your Google account', meOk ? `Connected as ${s.me.email}` : 'Drafts are created in your own Gmail',
                 meOk ? html`<span class="pill good">Done</span>` : html`<button class="btn primary" data-action="connect">${icon('google', 'sm')} Connect Google</button>`)}
-            ${step(2, sheetOk, 'Open the team sheet', sheetOk ? `${s.model.title}: opened by itself`
-                : !meOk ? 'Opens by itself once Google is connected. Nothing to paste.'
-                : s.loadError || 'Opening…',
+            ${step(2, sheetOk, 'Connect to the team sheet', sheetOk ? `Connected to ${s.model.title}`
+                : !meOk ? 'Happens by itself once Google is connected, in the background. Nothing to open or paste.'
+                : s.loadError || 'Connecting…',
                 sheetOk ? html`<span class="pill good">Done</span>`
                 : s.loadError ? html`<a class="btn" href="${TEAM_SHEET_URL}" target="_blank">${icon('external', 'sm')} Open sheet</a>` : '')}
             ${step(3, sitesOk, 'Check Metabase and Uplevel', siteText,

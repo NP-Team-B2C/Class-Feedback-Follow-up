@@ -6,6 +6,15 @@ function colToIndex(col) {
     return n - 1;
 }
 
+/** The decoded content of one part (text/plain or text/html) of a message from buildRawEmail */
+export function mailPart(msg, type = 'text/plain') {
+    const at = msg.indexOf(`Content-Type: ${type};`);
+    if (at < 0) return null;
+    const start = msg.indexOf('\r\n\r\n', at) + 4;
+    const end = msg.indexOf('\r\n--', start);
+    return Buffer.from(msg.slice(start, end).replace(/\r\n/g, ''), 'base64').toString('utf8');
+}
+
 export function parseA1(range) {
     const m = range.match(/^'((?:[^']|'')+)'!([A-Z]+)(\d*)(?::([A-Z]+)(\d*))?$/);
     if (!m) throw new Error(`bad range ${range}`);

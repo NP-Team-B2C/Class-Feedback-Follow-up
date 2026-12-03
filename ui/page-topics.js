@@ -153,10 +153,7 @@ function tabView(ctx, t) {
                 <h2 class="${tabHue(t.name)}"><span class="tab-dot"></span>${t.name}</h2>
                 <div class="small muted" style="margin-top:3px">${plural(t.entries.length, 'topic')} · ${open ? html`<span class="text-warn">${open} without a Sender</span>` : 'all have a Sender'}${mine ? ` · you're on ${mine}` : ''}</div>
             </div>
-            <div class="row-flex">
-                ${segmented('topic-filter', [{ value: 'all', label: 'All' }, { value: 'mine', label: 'Mine' }, { value: 'open', label: 'No Sender' }], f)}
-                <button class="btn" data-action="claim-tab" data-tab="${t.name}" title="Become the Sender for every section of this tab that has none">${icon('userPlus', 'sm')} Take open sections</button>
-            </div>
+            ${segmented('topic-filter', [{ value: 'all', label: 'All' }, { value: 'mine', label: 'Mine' }, { value: 'open', label: 'No Sender' }], f)}
         </div>
         ${cards.length ? cards : html`<div class="card"><div class="empty"><div class="empty-glyph">${icon('check')}</div><h3>Nothing here</h3><p>${emptyText}</p></div></div>`}`;
 }
@@ -412,24 +409,6 @@ export function actions(ctx) {
             const me = ctx.me();
             if (t.ownCc.includes(me)) return;
             await ctx.ops.saveCells([cell(t, 'cc', [...t.ownCc, me].join(', '))], `You're CC'd on ${label(t)}`);
-        },
-        'claim-tab': async (el) => {
-            const t = ctx.state.model.tabs.find((x) => x.name === el.dataset.tab);
-            const me = ctx.me();
-            const openSections = [...t.defaults.entries()].filter(([, d]) => !d.sender);
-            if (!openSections.length) {
-                const ok = await confirmDialog({ title: 'Every section already has a Sender', message: 'Use Take on single topics, or Edit section to change a section\'s Sender.', confirm: 'OK', cancel: 'Close' });
-                return ok;
-            }
-            const affected = t.entries.filter((e) => !e.ownSender && openSections.some(([s]) => s === e.section)).length;
-            const ok = await confirmDialog({
-                title: `Become the Sender in ${t.name}?`,
-                message: `You'll be the Sender for ${plural(openSections.length, 'section')} (${plural(affected, 'topic')}) that ${openSections.length === 1 ? 'has' : 'have'} no Sender yet. Sections and topics that already have someone stay as they are.`,
-                confirm: 'Take them',
-            });
-            if (!ok) return;
-            await ctx.ops.saveCells(openSections.map(([section, d]) => ({ tab: t.name, row: d.row, section, topic: ALL_TOPICS, field: 'sender', value: me })),
-                `You're the Sender for ${plural(affected, 'topic')} in ${t.name}`);
         },
     };
 }

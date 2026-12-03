@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { norm, normKey, splitEmails, isEmail, firstName, joinWords, prettyDate, addDays, istToday } from '../lib/text.js';
 import { rowsToObjects, missingColumns, findLow, cohortsByClass, formatCohorts } from '../lib/ratings.js';
 import { checkTemplate, fillTemplate } from '../lib/template.js';
-import { buildRawEmail } from '../lib/mime.js';
+import { buildRawEmail, bodyHtml } from '../lib/mime.js';
+import { mailPart } from './fake-api.js';
 import { nextSlot, lastSlot, cleanSlots, slotsOf, describeSlots, isDefaultSlots, parseDay } from '../lib/schedule.js';
 import { COL, QUESTIONS, DEFAULT_SLOTS } from '../lib/config.js';
 
@@ -122,14 +123,25 @@ test('buildRawEmail makes a valid message', () => {
         body: 'Hi Asha,\n\nThanks — really.\n',
     });
     const msg = decodeRaw(raw);
-    const [head, bodyB64] = msg.split('\r\n\r\n');
+    const [head] = msg.split('\r\n\r\n');
     assert.match(head, /^To: learner@example\.com$/m);
     assert.match(head, /^Cc: a@ik\.com, b@ik\.com$/m);
     const subj = head.match(/^Subject: =\?UTF-8\?B\?([^?]+)\?=$/m);
     assert.ok(subj, 'non-ASCII subject is encoded');
     assert.equal(Buffer.from(subj[1], 'base64').toString('utf8'), 'Your feedback on Live Class – DP');
-    assert.match(head, /Content-Type: text\/plain; charset="UTF-8"/);
-    assert.equal(Buffer.from(bodyB64.replace(/\r\n/g, ''), 'base64').toString('utf8'), 'Hi Asha,\r\n\r\nThanks — really.\r\n');
+    const boundary = head.match(/^Content-Type: multipart\/alternative; boundary="([^"]+)"$/m)[1];
+    assert.equal(msg.split(`--${boundary}\r\n`).length, 3, 'two parts');
+    assert.ok(msg.endsWith(`--${boundary}--\r\n`));
+    assert.equal(mailPart(msg, 'text/plain'), 'Hi Asha,\r\n\r\nThanks — really.\r\n');
+    assert.equal(mailPart(msg, 'text/html'), '<div dir="ltr"><div>Hi Asha,</div><div><br></div><div>Thanks — really.</div><div><br></div></div>');
+});
+
+test('the HTML body: a block per line, bullets as one list, text escaped', () => {
+    const html = bodyHtml('Hello <Jp> & co,\n\nPlease share:\n\n• Teaching Skills: a long question?\n- Interactivity: another?\nThanks,\n-- \nAsha');
+    assert.equal(html, '<div dir="ltr"><div>Hello &lt;Jp&gt; &amp; co,</div><div><br></div><div>Please share:</div><div><br></div>'
+        + '<ul style="margin:0;padding-left:24px"><li>Teaching Skills: a long question?</li><li>Interactivity: another?</li></ul>'
+        + '<div>Thanks,</div><div>-- </div><div>Asha</div></div>');
+    assert.ok(!/\n/.test(html), 'no hard line breaks');
 });
 
 test('buildRawEmail leaves out Cc when empty and keeps ASCII subjects plain', () => {

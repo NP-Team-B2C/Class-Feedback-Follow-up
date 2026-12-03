@@ -4,6 +4,7 @@ import { connect, disconnect, currentAccount, sheetsApi } from './lib/google.js'
 import { createSites } from './lib/sites.js';
 import { SheetStore } from './lib/sheet.js';
 import { normKey } from './lib/text.js';
+import { currentSubject } from './lib/template.js';
 import { myRoles, diffRoles, absorbOwnChange } from './lib/roles.js';
 import { nextSlot, lastSlot, slotsOf, cleanSlots, isDefaultSlots } from './lib/schedule.js';
 import { pendingUpdates, appliedAlready } from './lib/topic-sync.js';
@@ -416,6 +417,12 @@ async function loadSeed() {
     state.seedDismissed = l.seedDismissed || '';
     state.sheetId = TEAM_SHEET_ID;
     state.personal = l.personal || {};
+    // A personal version still on an earlier default subject gets the current one
+    const own = state.personal.template;
+    if (own && own.subject && currentSubject(own.subject) !== own.subject) {
+        state.personal.template = { ...own, subject: currentSubject(own.subject) };
+        await save({ personal: state.personal });
+    }
     state.snapshot = l.snapshot || null;
     state.runs = l.runs || (l.lastRun ? [l.lastRun] : []);
     state.autoRun = l.autoRun !== false;

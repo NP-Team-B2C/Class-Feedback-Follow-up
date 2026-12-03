@@ -91,8 +91,9 @@ Use your normal Chrome profile, the one where you use Gmail, Metabase and Upleve
 3. **Class Feedback Follow-up** opens with a short checklist on its Overview page:
    1. **Connect Google:** pick your interviewkickstart.com account and allow what it asks.
       That's creating Gmail drafts, the team sheet, and your name and email.
-   2. **Open the team sheet:** happens by itself once Google is connected. If it says "No edit
-      access", ask the sheet's owner to share it with you as an Editor.
+   2. **Connect to the team sheet:** happens by itself in the background once Google is
+      connected (no tab opens) and turns green. If it says "No edit access", ask the sheet's
+      owner to share it with you as an Editor.
    3. **Check Metabase and Uplevel:** sign in to both in normal tabs, then click **Check**.
    4. **Choose your topics** (next step).
    In **Settings** you'll also find:
@@ -103,7 +104,7 @@ Use your normal Chrome profile, the one where you use Gmail, Metabase and Upleve
      you pick your own days and times there: any day, every weekday or every day, as many
      times as you like. Your times don't change anyone else's.
 4. **Claim your topics.** Go to **Topics**, pick a program on the left (or search), then:
-   - **Take** a single topic, or **Take open sections** for the whole tab;
+   - **Take** a topic to become its Sender;
    - **CC me** to be copied on a topic someone else sends;
    - click any topic, or **Edit section**, to set the Sender and CC list for someone else.
      Type an email and press Enter, or pick from the suggestions.

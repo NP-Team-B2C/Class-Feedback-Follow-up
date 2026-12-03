@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FakeSheetsApi } from './fake-api.js';
+import { FakeSheetsApi, mailPart } from './fake-api.js';
 import { SheetStore } from '../lib/sheet.js';
 import { runOnce, NO_TOPIC_NOTE } from '../lib/run.js';
 import { HEADERS, TAB, COL, QUESTIONS, DEFAULT_SETTINGS, OLD_DEFAULT_BODIES } from '../lib/config.js';
@@ -84,9 +84,12 @@ test('drafts for my topic, CCs the right people, and records it', async () => {
     const msg = f.drafts[0];
     assert.match(msg, /^To: ravi@example\.com$/m);
     assert.match(msg, /^Cc: lead@ik\.com, co@ik\.com$/m);
-    assert.match(msg, /^Subject: Your feedback on Live Deep Learning I: 3D Athlete Tracking$/m);
-    const body = Buffer.from(msg.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+    assert.match(msg, /^Subject: Interview Kickstart \| Your feedback on Live Deep Learning I: 3D Athlete Tracking$/m);
+    const body = mailPart(msg);
     assert.match(body, /^Hello Ravi,/);
+    const htmlBody = mailPart(msg, 'text/html');
+    assert.match(htmlBody, /^<div dir="ltr"><div>Hello Ravi,<\/div><div><br><\/div>/);
+    assert.match(htmlBody, /<ul [^>]*><li>Interactivity: /, 'the question bullets are a list');
     assert.match(body, /I’m Asha Rao, from the Curriculum Development Team/);
     // Question 600 here has no instructor column and the class name no "with …"
     assert.match(body, /attending the “Deep Learning I” live class with our instructor on November 28, 2026,/);
@@ -378,6 +381,17 @@ test('the personal template override is used, and a bad template stops the run e
     assert.match(f.drafts[0], /^Subject: About Deep Learning I$/m);
 });
 
+test('a personal version still on the earlier default subject gets the Interview Kickstart one', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    const f = fakes({
+        rowsByDate: { '2026-11-28': [r(101, 'Deep Learning I', 'Live DL1', '2026-11-28', 3)] },
+        people: { 101: { name: 'Ravi', email: 'ravi@example.com' } },
+    });
+    const ok = await run(api, f, { personal: { template: { subject: 'Your feedback on {class_name}', body: 'Hello {first_name}' } } });
+    assert.equal(ok.drafted.length, 1);
+    assert.match(f.drafts[0], /^Subject: Interview Kickstart \| Your feedback on Live DL1$/m);
+});
+
 test('SheetStore.create builds every tab from the seed', async () => {
     const api = new FakeSheetsApi();
     const seed = {
@@ -483,7 +497,7 @@ test("the team's ratings question: its number from Settings, every cohort of lea
     assert.equal(s.others, 1, 'the Agentic learner went to the Agentic Sender');
     assert.equal(f.drafts.length, 1, 'only the FDE learner is mine');
     assert.match(f.drafts[0], /^To: meera@example\.com$/m);
-    const body = Buffer.from(f.drafts[0].split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+    const body = mailPart(f.drafts[0]);
     assert.match(body, /the “Shared Topic” live class with Sam Lee on November 28, 2026/);
     assert.ok(!body.includes('gAAAA'), 'the encrypted instructor column is ignored');
     assert.equal(api.tab(TAB.decisions).length, 1, 'nothing waits for a pick');
@@ -497,6 +511,8 @@ test('an older sheet gets the current default email (unless the team edited it) 
     assert.equal(m.settings.body, DEFAULT_SETTINGS.body);
     const rows = api.tab(TAB.settings);
     assert.equal(rows.find((x) => x[0] === 'body')[1], DEFAULT_SETTINGS.body);
+    assert.equal(m.settings.subject, 'Interview Kickstart | Your feedback on {class_name}');
+    assert.equal(rows.find((x) => x[0] === 'subject')[1], DEFAULT_SETTINGS.subject);
     assert.equal(rows.find((x) => x[0] === 'metabase_question')[1], '2680', "the team's question by default");
     assert.equal(rows.filter((x) => x[0] === 'lookback_days').length, 1, 'existing settings are not added again');
     assert.match(api.tab(TAB.changes).slice(1).map((x) => x[3]).join(), /body/);
