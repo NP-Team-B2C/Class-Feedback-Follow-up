@@ -38,9 +38,10 @@ export function runBlock(ctx) {
         </div>
         <div class="hero-right">
             ${st.running
-                ? html`<div class="running"><div class="spinner"></div><div><div class="row-title">Running…</div><div class="small muted">${st.progress || 'Working'}</div></div></div>`
+                ? html`<div class="running"><div class="spinner"></div><div><div class="row-title">${st.stopping ? 'Stopping…' : 'Running…'}</div><div class="small muted">${st.progress || 'Working'}</div></div></div>
+                       ${st.stopping ? '' : html`<button class="btn danger" data-action="stop">${icon('x', 'sm')} Stop</button>`}`
                 : html`<button class="btn primary lg" data-action="run" ${ctx.ready() ? '' : 'disabled'}>${icon('play', 'sm')} Run now</button>
-                       <div class="small muted">Checks classes from the last ${lookback} days</div>`}
+                       <div class="small muted">Checks the last ${lookback} days and today · <a href="#" data-action="run-dates">Choose dates</a></div>`}
         </div>
         ${st.running ? html`<div class="progress"><i></i></div>` : ''}
     </section>`;
@@ -65,20 +66,30 @@ export function lastRun(r) {
         return html`<div class="section-label">Last run</div>
             <div class="card"><div class="row-flex muted">${icon('info', 'sm')} No runs yet. Click <b>Run now</b> to try it: in drafts mode nothing reaches learners until you send it.</div></div>`;
     }
-    const when = `${whenShort(Date.parse(r.at))} · ${r.trigger === 'schedule' ? 'scheduled' : 'run by you'}`;
+    const when = `${whenShort(Date.parse(r.at))} · ${r.trigger === 'schedule' ? 'scheduled' : 'run by you'}${r.stopped ? ' · stopped by you' : ''}`;
     if (r.error) {
         return html`<div class="section-label">Last run · ${when}</div>
             <div class="banner bad"><div class="row-icon bad">${icon('alert')}</div>
             <div><div class="banner-title">The run stopped before finishing</div><div class="banner-text">${r.error}</div>${fixFor(r.error)}</div></div>`;
     }
     const sent = r.mode === 'send';
+    const f = r.followUps;
     return html`<div class="section-label">Last run · ${when}${r.from ? html`<span class="faint">· classes ${dateShort(r.from)} – ${dateShort(r.to)}</span>` : ''}</div>
         <div class="stats">
             ${stat('Low ratings found', r.low, 'across all topics', 'hue-orange', 'star')}
             ${stat(sent ? 'Emails sent' : 'Drafts created', r.drafted.length, r.alreadyDone ? `${r.alreadyDone} were already done` : 'for your topics', 'hue-blue', sent ? 'send' : 'inbox')}
             ${stat('Skipped', r.skipped.length, r.skipped.length ? 'no email found on Uplevel' : 'nothing skipped', 'hue-graphite', 'skip')}
             ${stat('Failed', r.failed.length, r.failed.length ? 'tried again next run' : 'no failures', r.failed.length ? 'hue-pink' : 'hue-green', r.failed.length ? 'alert' : 'checkCircle', r.failed.length ? 'bad' : '')}
-        </div>`;
+        </div>
+        ${f ? html`<a class="row click card-row" href="#followups" data-go="followups">
+            <div class="row-icon ${f.needsPermission || f.error ? 'warn' : 'hue-indigo'}">${icon('reply', 'sm')}</div>
+            <div class="row-main"><div class="row-title">${f.needsPermission ? 'Follow-ups are on, but need you to allow them'
+                : f.error ? "Follow-ups didn't run"
+                : `${plural(f.created.length, 'follow-up')} ${sent ? 'sent' : 'drafted'}`}</div>
+                <div class="row-sub">${f.needsPermission ? 'Open Follow-ups and click Allow follow-ups'
+                    : f.error || `${plural(f.checked, 'learner')} checked for replies${f.failed.length ? ` · ${f.failed.length} failed` : ''}`}</div></div>
+            ${icon('chevron', 'chev sm')}
+        </a>` : ''}`;
 }
 
 // ---------- Attention + my topics ----------
@@ -216,6 +227,8 @@ export function render(ctx) {
 export function actions(ctx) {
     return {
         run: (el) => ctx.ops.run(el),
+        'run-dates': () => ctx.ops.runWithDates(),
+        stop: (el) => ctx.ops.stop(el),
         connect: (el) => ctx.ops.connect(el),
         'check-sites': (el) => ctx.ops.checkSites(el),
     };

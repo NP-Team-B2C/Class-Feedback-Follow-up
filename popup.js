@@ -30,19 +30,19 @@ function view(s) {
 
         <div class="pop-card">
             ${s.running ? html`
-                <div class="running"><div class="spinner"></div><div><div class="row-title">Running…</div><div class="small muted">${s.progress || 'Working'}</div></div></div>
+                <div class="running"><div class="spinner"></div><div><div class="row-title">${s.stopping ? 'Stopping…' : 'Running…'}</div><div class="small muted">${s.progress || 'Working'}</div></div></div>
                 <div class="progress" style="position:absolute;left:0;right:0;bottom:0"><i></i></div>`
             : html`
                 <div class="eyebrow">${s.autoRun ? 'Next automatic run' : 'Automatic runs are off'}</div>
                 <div class="pop-when">${s.autoRun ? whenLong(s.nextRun) : 'Manual only'}</div>
                 <div class="small muted">${s.autoRun ? `${relative(s.nextRun)} · India time` : 'Turn them on in Settings'}</div>
                 ${r ? (r.error
-                    ? html`<div class="banner bad" style="margin-top:12px;padding:10px 12px"><div class="small"><b>Last run stopped</b> · ${whenShort(Date.parse(r.at))}<div class="muted" style="margin-top:2px">${r.error}</div></div></div>`
+                    ? html`<div class="banner bad" style="margin-top:12px;padding:10px 12px"><div class="small"><b>Last run failed</b> · ${whenShort(Date.parse(r.at))}<div class="muted" style="margin-top:2px">${r.error}</div></div></div>`
                     : html`<div class="pop-stats">
                         <div><b>${r.drafted.length}</b>${r.mode === 'send' ? 'sent' : 'drafted'}</div>
                         <div><b>${r.skipped.length}</b>skipped</div>
                         <div><b>${r.failed.length}</b>failed</div>
-                        <div style="margin-left:auto;text-align:right">last run<br>${whenShort(Date.parse(r.at))}</div>
+                        <div style="margin-left:auto;text-align:right">${r.stopped ? 'stopped' : 'last run'}<br>${whenShort(Date.parse(r.at))}</div>
                     </div>`) : ''}`}
         </div>
 
@@ -57,14 +57,16 @@ function view(s) {
             ${confirming ? html`
                 <div class="pop-confirm small"><b>Sending is on.</b> This run emails learners straight away.</div>
                 <div class="row-flex" style="flex-wrap:nowrap"><button class="btn" data-x="cancel" style="flex:1">Cancel</button><button class="btn danger-fill" data-x="run-confirmed" style="flex:1">Run and send</button></div>`
-            : html`<button class="btn primary" data-x="run" ${s.running || !ready ? 'disabled' : ''}>${icon('play', 'sm')} Run now</button>`}
+            : s.running
+                ? (s.stopping ? '' : html`<button class="btn danger" data-x="stop">${icon('x', 'sm')} Stop the run</button>`)
+                : html`<button class="btn primary" data-x="run" ${!ready ? 'disabled' : ''}>${icon('play', 'sm')} Run now</button>`}
             <button class="btn" data-go="overview">Open Class Feedback Follow-up</button>
         </div>`;
 }
 
 async function refresh(force) {
     const s = await chrome.runtime.sendMessage({ type: 'status' });
-    const key = JSON.stringify([s.running, s.progress, s.lastRun && s.lastRun.at, s.mode, s.autoRun, s.google && s.google.email, s.sheetId, confirming]);
+    const key = JSON.stringify([s.running, s.stopping, s.progress, s.lastRun && s.lastRun.at, s.mode, s.autoRun, s.google && s.google.email, s.sheetId, confirming]);
     if (!force && key === last) return;
     last = key;
     mount($('pop'), view(s));
@@ -78,6 +80,7 @@ document.addEventListener('click', async (e) => {
     if (!b) return;
     if (b.dataset.x === 'run' && $('pop').dataset.mode === 'send') { confirming = true; return refresh(true); }
     if (b.dataset.x === 'cancel') { confirming = false; return refresh(true); }
+    if (b.dataset.x === 'stop') { b.disabled = true; await chrome.runtime.sendMessage({ type: 'stop' }); return refresh(true); }
     if (b.dataset.x === 'run' || b.dataset.x === 'run-confirmed') {
         confirming = false;
         await chrome.runtime.sendMessage({ type: 'run' });

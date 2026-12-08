@@ -110,6 +110,13 @@ Use your normal Chrome profile, the one where you use Gmail, Metabase and Upleve
      Type an email and press Enter, or pick from the suggestions.
 5. **First test, in drafts mode.** On **Overview**, click **Run now**. Then check your Gmail
    **Drafts**, and the **Drafted** tab of the sheet.
+6. **Follow-ups (optional).** Open **Follow-ups** and click **Allow follow-ups**. Google asks
+   once more, this time to *read* your Gmail: the extension uses it only to see whether each
+   feedback email was sent and whether the learner replied. Then:
+   - follow up by hand from the **Follow-ups** page (tick learners → **Follow up now**), or
+   - turn on **Settings → Follow-ups → Follow up automatically** (off by default), and pick how
+     many follow-ups (1–3), how many days to wait, and which topics.
+   The follow-up texts are on the **Email** page (Follow-up 1, 2, 3).
 
 ---
 
@@ -147,6 +154,7 @@ icon on the extension in `chrome://extensions`. Your settings stay.
 |---|---|
 | "Not signed in to Metabase/Uplevel in this Chrome" | Open the site in a normal tab of this Chrome profile, sign in, then Run now |
 | "Google needs you to reconnect" | Settings → Switch account (or Connect Google) |
+| "Google did not allow reading Gmail" (Allow follow-ups) | Click it again and tick every box Google shows. If Google refuses the app outright, add the scope `https://www.googleapis.com/auth/gmail.readonly` under **Data access** on the Google Cloud consent screen (part A, step 4) |
 | "No edit access to the team sheet" | Ask the sheet's owner to share it with you as an Editor |
 | "The Google client ID is not set yet" | Part A, step 6 |
 | Google says "redirect_uri_mismatch" | In part A, step 5, the address must be under **Authorized redirect URIs** (not JavaScript origins), exactly `https://cmpembfhccgcghbjjgejpjdnbefiliid.chromiumapp.org/`. Changes can take a few minutes to apply |

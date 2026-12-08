@@ -19,7 +19,8 @@ Gmail and nobody receives anything until you press Send.
 ## Test 1: one run
 
 1. Go to **Overview** and click **Run now**. The bar shows each step: reading Metabase, looking
-   up learners in Uplevel, then writing drafts. It covers the classes of the last 7 days.
+   up learners in Uplevel, then writing drafts. It covers the classes of the last 7 days and
+   today. **Stop** ends it early: drafts already made stay, and the rest wait for the next run.
 2. When it finishes, **Last run** shows the numbers. Open **Activity** and click the run to see
    each class and learner it drafted or skipped, and why.
 3. Open Gmail → **Drafts** and check one email:
@@ -46,12 +47,26 @@ Class Feedback Follow-up and click **Run now**.
 - They get drafts only for the topics where *they* are the Sender.
 - Learners you already drafted show as *already done* for them.
 
+## Test 4: follow-ups
+
+Use a learner whose feedback email you sent from Gmail a few days ago (or send one of the
+Test 1 drafts to yourself first, by changing To).
+1. Open **Follow-ups** and click **Allow follow-ups**; Google asks to read your Gmail.
+2. The page lists your emailed learners: **Due now**, **Waiting for a reply** (with the date the
+   next one is due), **First email not sent yet** (drafts still in Gmail), **Replied**…
+   Click **Gmail** on a row to open its thread.
+3. Tick one learner under **Due now** or **Waiting for a reply** and click **Follow up now**.
+   In Gmail, the thread now has a draft reply: "Re: …" subject, same To and CC, the
+   Follow-up 1 text. The team sheet's **Follow-ups** tab has a row for it.
+4. Click **Check for replies**: that learner now shows under **Follow-up waiting in your Gmail
+   drafts**. Nothing more goes to them until you send it, and none at all once they reply.
+
 ## Want more data to test with?
 
-The run looks back `lookback_days` days, which is 7 unless changed. The value is in the team sheet's
-**Settings** tab. You can set it to 30 for one test run and back to 7 afterwards. It is
-shared, so tell the team, because their runs use it too while it is changed. No learner is ever
-emailed twice either way.
+On **Overview**, click **Choose dates** under Run now. Pick the last few days (up to 62), or a
+from–to range, and run just that once. Nobody else's runs change, and no learner is ever
+emailed twice either way. (The team-wide default, `lookback_days`, is in the team sheet's
+**Settings** tab.)
 
 ## Cleaning up after a test
 

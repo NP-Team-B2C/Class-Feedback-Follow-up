@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeSheetsApi, mailPart } from './fake-api.js';
 import { SheetStore } from '../lib/sheet.js';
-import { runOnce, NO_TOPIC_NOTE } from '../lib/run.js';
+import { runOnce, NO_TOPIC_NOTE, runDates, checkRange } from '../lib/run.js';
 import { HEADERS, TAB, COL, QUESTIONS, DEFAULT_SETTINGS, OLD_DEFAULT_BODIES } from '../lib/config.js';
 
 const ME = { email: 'me@ik.com', name: 'Asha Rao' };
@@ -542,4 +542,104 @@ test("a sheet holding the team's earlier email (four fixed questions) gets the o
     assert.equal(m.settings.body, DEFAULT_SETTINGS.body);
     assert.ok(m.settings.body.includes('{low_area_questions}'));
     assert.ok(!m.settings.body.includes('Overall Understanding'));
+});
+
+// ---------- Dates: today included, dates a person chose, Stop ----------
+
+const FRIDAY = Date.parse('2026-12-04T07:35:00Z'); // Friday 13:05 IST
+
+test('a run reads the last 7 days and today: a US Thursday-evening class is rated on Friday morning in India', async () => {
+    assert.deepEqual(runDates(FRIDAY, 7), {
+        from: '2026-11-27', to: '2026-12-04',
+        list: ['2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'],
+    });
+    const api = new FakeSheetsApi(teamSheet());
+    const f = fakes({
+        rowsByDate: { '2026-12-04': [r(101, 'Deep Learning I', 'Live DL1 Review', '2026-12-04', 4.4, [5, 5, 3, 5, 4])] },
+        people: { 101: { name: 'Ravi', email: 'ravi@example.com' } },
+    });
+    const s = await run(api, f, { now: FRIDAY });
+    assert.equal(s.from, '2026-11-27');
+    assert.equal(s.to, '2026-12-04');
+    assert.equal(s.drafted.length, 1, "today's ratings are drafted the same day");
+    // Later the same day more learners rate it: the next run drafts only them
+    f.metabase.fetchDay = async (date) => ({ cols: COLS, truncated: false, rows: date === '2026-12-04' ? [
+        r(101, 'Deep Learning I', 'Live DL1 Review', '2026-12-04', 4.4, [5, 5, 3, 5, 4]),
+        r(102, 'Deep Learning I', 'Live DL1 Review', '2026-12-04', 3, [3, 3, 3, 3, 3]),
+    ] : [] });
+    f.lookups.length = 0;
+    const s2 = await run(api, f, { now: FRIDAY + 3600e3, uplevel: { ...f.uplevel, lookup: async (id) => ({ name: 'Mira', email: `m${id}@example.com` }) } });
+    assert.equal(s2.drafted.length, 1);
+    assert.equal(s2.alreadyDone, 1);
+});
+
+test('checkRange: the last N days and today, or a from–to range; impossible ranges say why', () => {
+    assert.deepEqual(checkRange({ days: 3 }, FRIDAY), { from: '2026-12-01', to: '2026-12-04' });
+    assert.deepEqual(checkRange({ days: '1' }, FRIDAY), { from: '2026-12-03', to: '2026-12-04' });
+    assert.deepEqual(checkRange({ from: '2026-11-20', to: '2026-11-22' }, FRIDAY), { from: '2026-11-20', to: '2026-11-22' });
+    assert.deepEqual(checkRange({ from: '2026-12-04', to: '2026-12-04' }, FRIDAY), { from: '2026-12-04', to: '2026-12-04' });
+    assert.throws(() => checkRange({ days: 0 }, FRIDAY), /1 to 62/);
+    assert.throws(() => checkRange({ days: 63 }, FRIDAY), /1 to 62/);
+    assert.throws(() => checkRange({ days: 2.5 }, FRIDAY), /1 to 62/);
+    assert.throws(() => checkRange({ from: '2026-11-22', to: '2026-11-20' }, FRIDAY), /start date is after the end date/);
+    assert.throws(() => checkRange({ from: '2026-12-01', to: '2026-12-05' }, FRIDAY), /after today/);
+    assert.throws(() => checkRange({ from: '2026-09-01', to: '2026-09-02' }, FRIDAY), /last 62 days/);
+    assert.throws(() => checkRange({ from: '', to: '2026-12-01' }, FRIDAY), /start and an end date/);
+});
+
+test('a run for dates the person chose reads only those dates, and says so', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    const f = fakes({
+        rowsByDate: {
+            '2026-11-20': [r(101, 'Deep Learning I', 'Live DL1', '2026-11-20', 3)],
+            '2026-11-28': [r(102, 'Deep Learning I', 'Live DL1b', '2026-11-28', 3)],
+        },
+        people: { 101: { name: 'Ravi', email: 'ravi@example.com' }, 102: { name: 'Mira', email: 'mira@example.com' } },
+    });
+    const read = [];
+    const fetchDay = f.metabase.fetchDay;
+    f.metabase.fetchDay = async (date, q) => { read.push(date); return fetchDay(date, q); };
+    const s = await run(api, f, { now: FRIDAY, range: { from: '2026-11-19', to: '2026-11-21' } });
+    assert.deepEqual(read, ['2026-11-19', '2026-11-20', '2026-11-21']);
+    assert.equal(s.chosenDates, true);
+    assert.deepEqual([s.from, s.to], ['2026-11-19', '2026-11-21']);
+    assert.deepEqual(s.drafted.map((d) => d.studentId), [101], 'a class older than the lookback, reached by picking its dates');
+    read.length = 0;
+    const s2 = await run(api, f, { now: FRIDAY, range: { days: 1 } });
+    assert.deepEqual(read, ['2026-12-03', '2026-12-04']);
+    assert.equal(s2.drafted.length, 0);
+});
+
+test('Stop: drafts already made stay; the learners not reached are released for the next run', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    const f = fakes({
+        rowsByDate: { '2026-11-28': [
+            r(101, 'Deep Learning I', 'Live DL1', '2026-11-28', 3),
+            r(102, 'Deep Learning I', 'Live DL1', '2026-11-28', 3),
+            r(103, 'Deep Learning I', 'Live DL1', '2026-11-28', 3),
+        ] },
+        people: { 101: { name: 'A', email: 'a@example.com' }, 102: { name: 'B', email: 'b@example.com' }, 103: { name: 'C', email: 'c@example.com' } },
+    });
+    // The person clicks Stop while the first draft is being written
+    const s = await run(api, f, { shouldStop: async () => f.drafts.length >= 1 });
+    assert.equal(s.stopped, true);
+    assert.equal(s.error, null);
+    assert.equal(s.drafted.length, 1);
+    const status = drafted(api).map((x) => x[7]);
+    assert.equal(status.filter((x) => x === 'drafted').length, 1);
+    assert.equal(status.filter((x) => x.startsWith('released: the run was stopped')).length, 2);
+    // The next run picks up the other two
+    const s2 = await run(api, f);
+    assert.equal(s2.drafted.length, 2);
+    assert.equal(s2.alreadyDone, 1);
+    assert.equal(f.drafts.length, 3, 'nobody drafted twice');
+});
+
+test('Stop before any learner is claimed leaves the Drafted tab untouched', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    const f = fakes({ rowsByDate: { '2026-11-28': [r(101, 'Deep Learning I', 'Live DL1', '2026-11-28', 3)] }, people: { 101: { name: 'A', email: 'a@example.com' } } });
+    const s = await run(api, f, { shouldStop: async () => true });
+    assert.equal(s.stopped, true);
+    assert.equal(drafted(api).length, 0);
+    assert.equal(f.drafts.length, 0);
 });

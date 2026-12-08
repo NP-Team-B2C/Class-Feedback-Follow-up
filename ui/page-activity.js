@@ -8,7 +8,12 @@ const studentLink = (id) => html`<a href="${UPLEVEL_URL}/update_student/${encode
 function runSummary(r) {
     if (r.error) return r.error;
     const verb = r.mode === 'send' ? 'sent' : 'drafted';
+    const f = r.followUps;
+    const fuText = f ? (f.needsPermission ? 'follow-ups need you to allow them' : f.error ? `follow-ups: ${f.error}` : `${plural(f.created.length, 'follow-up')} ${verb}${f.failed.length ? ` (${f.failed.length} failed)` : ''}`) : '';
+    if (r.trigger === 'followup') return [r.stopped ? 'Stopped by you' : '', fuText].filter(Boolean).join(' · ');
     const bits = [`${r.drafted.length} ${verb}`];
+    if (r.stopped) bits.unshift('Stopped by you');
+    if (fuText) bits.push(fuText);
     if (r.alreadyDone) bits.push(`${r.alreadyDone} already done`);
     if (r.skipped.length) bits.push(`${r.skipped.length} skipped`);
     if (r.failed.length) bits.push(`${r.failed.length} failed`);
@@ -19,8 +24,11 @@ function runSummary(r) {
 function runDetail(r) {
     const list = (items, fmt) => html`<ul>${items.map((x) => html`<li>${fmt(x)}</li>`)}</ul>`;
     const parts = [];
-    if (r.from) parts.push(html`<div class="small muted" style="margin-top:4px">Classes from ${dateShort(r.from)} to ${dateShort(r.to)} · ${r.mode === 'send' ? 'sending' : 'drafts'} · ${r.ratings ?? 0} ratings read${r.byCohort ? ` · ${plural(r.byCohort, 'low rating')} matched to the learner's program by cohort` : ''}</div>`);
+    if (r.from) parts.push(html`<div class="small muted" style="margin-top:4px">Classes from ${dateShort(r.from)} to ${dateShort(r.to)}${r.chosenDates ? ' (dates you chose)' : ''} · ${r.mode === 'send' ? 'sending' : 'drafts'} · ${r.ratings ?? 0} ratings read${r.byCohort ? ` · ${plural(r.byCohort, 'low rating')} matched to the learner's program by cohort` : ''}</div>`);
     if (r.drafted.length) parts.push(html`<h4>${r.mode === 'send' ? 'Sent' : 'Drafted'}</h4>${list(r.drafted, (d) => html`${d.className} <span class="faint">· ${dateShort(d.date)} · </span>${studentLink(d.studentId)}${d.cc ? html`<span class="faint"> · ${d.cc} CC</span>` : ''}`)}`);
+    const f = r.followUps;
+    if (f && f.created.length) parts.push(html`<h4>Follow-ups ${r.mode === 'send' ? 'sent' : 'drafted'}</h4>${list(f.created, (d) => html`Follow-up ${d.n} · ${d.className} <span class="faint">· ${dateShort(d.classDate)} · </span>${studentLink(d.studentId)}`)}`);
+    if (f && f.failed.length) parts.push(html`<h4>Follow-ups that failed</h4>${list(f.failed, (d) => html`Follow-up ${d.n} · ${d.className} · ${studentLink(d.studentId)} <span class="faint">· ${d.reason}</span>`)}`);
     if (r.failed.length) parts.push(html`<h4>Failed, tried again next run</h4>${list(r.failed, (d) => html`${d.className} · ${studentLink(d.studentId)} <span class="faint">· ${d.reason}</span>`)}`);
     if (r.skipped.length) parts.push(html`<h4>Skipped</h4>${list(r.skipped, (d) => html`${d.className} · ${studentLink(d.studentId)} <span class="faint">· ${d.reason}</span>`)}`);
     if (r.noSender && r.noSender.length) parts.push(html`<h4>Low ratings on topics with no Sender</h4>${list(r.noSender, (d) => html`${d.topic} <span class="faint">· ${d.tab}</span>`)}`);
@@ -66,11 +74,11 @@ export function render(ctx) {
         <section class="card flush">
             ${runs.length ? html`<div class="list">${runs.map((r) => {
                 const open = s.activity.open === r.at;
-                const kind = r.error ? 'bad' : r.failed.length ? 'warn' : 'good';
+                const kind = r.error ? 'bad' : r.failed.length || r.stopped ? 'warn' : 'good';
                 return html`<div>
                     <div class="row click" data-action="toggle-run" data-at="${r.at}" tabindex="0" role="button" aria-expanded="${open}">
                         <div class="row-icon ${kind}">${icon(r.error ? 'alert' : r.mode === 'send' ? 'send' : 'inbox', 'sm')}</div>
-                        <div class="row-main"><div class="row-title">${r.trigger === 'schedule' ? 'Scheduled run' : 'Run now'} · ${whenShort(Date.parse(r.at))}</div>
+                        <div class="row-main"><div class="row-title">${r.trigger === 'schedule' ? 'Scheduled run' : r.trigger === 'followup' ? 'Follow up now' : 'Run now'} · ${whenShort(Date.parse(r.at))}</div>
                             <div class="row-sub">${runSummary(r)}</div></div>
                         <span class="faint small nowrap">${relative(Date.parse(r.at))}</span>
                         ${icon('chevron', `chev sm${open ? ' open' : ''}`)}

@@ -1,9 +1,10 @@
 // Service worker: each person's run schedule, catch-up after missed runs, and the run itself.
 import { DEFAULT_SLOTS, TEAM_SHEET_ID } from './lib/config.js';
-import { sheetsApi, gmail, currentAccount } from './lib/google.js';
+import { sheetsApi, gmail, currentAccount, hasGmailRead } from './lib/google.js';
+import { followUps } from './lib/followups.js';
 import { createSites } from './lib/sites.js';
 import { SheetStore } from './lib/sheet.js';
-import { runOnce } from './lib/run.js';
+import { runOnce, checkRange } from './lib/run.js';
 import { lastSlot, nextSlot, slotsOf } from './lib/schedule.js';
 
 const TICK_MINUTES = 15;
@@ -18,11 +19,14 @@ async function setProgress(text) {
     await chrome.storage.session.set({ progress: text });
 }
 
-/** Run once. trigger: 'schedule' | 'manual'. Returns the summary. */
-async function doRun(trigger) {
+/**
+ * Run once. trigger: 'schedule' | 'manual'. range: the dates a person chose for a manual run
+ * ({days} or {from, to}); without it, the team's lookback. Returns the summary.
+ */
+async function doRun(trigger, range = null) {
     const { running } = await chrome.storage.session.get('running');
     if (running && Date.now() - running < LOCK_MAX_MS) return { error: 'A run is already in progress.' };
-    await chrome.storage.session.set({ running: Date.now(), progress: 'Starting' });
+    await chrome.storage.session.set({ running: Date.now(), progress: 'Starting', stopRequested: false });
     chrome.action.setBadgeText({ text: '…' });
 
     let summary;
@@ -38,20 +42,81 @@ async function doRun(trigger) {
             gmail,
             me,
             personal: s.personal || {},
-            onProgress: setProgress,
+            range,
+            canReadGmail: await hasGmailRead(),
+            onProgress: async (text) => {
+                // Once Stop is clicked the page keeps saying so until the run has wound down
+                const { stopRequested } = await chrome.storage.session.get('stopRequested');
+                if (!stopRequested) await setProgress(text);
+            },
+            shouldStop: async () => !!(await chrome.storage.session.get('stopRequested')).stopRequested,
         });
     } catch (e) {
         summary = { at: new Date().toISOString(), error: String((e && e.message) || e), drafted: [], skipped: [], failed: [], problems: [], pendingDecisions: { added: 0, forMe: 0, waiting: 0 }, unplacedAdded: [], unplacedLow: [], noSender: [] };
     } finally {
         await sites.close();
-        await chrome.storage.session.remove(['running', 'progress']);
+        await chrome.storage.session.remove(['running', 'progress', 'stopRequested']);
     }
     summary.trigger = trigger;
     const { runs = [] } = await chrome.storage.local.get('runs');
     await chrome.storage.local.set({ lastRun: summary, runs: [summary, ...runs].slice(0, 15) });
     await updateBadge(summary);
-    if (trigger === 'schedule' || summary.error) notify(summary);
+    if ((trigger === 'schedule' && !summary.stopped) || summary.error) notify(summary);
     return summary;
+}
+
+/** The Follow-ups page: every learner this person emailed recently, and where each one stands. */
+async function followUpList() {
+    const me = await currentAccount();
+    if (!me) throw new Error('Connect Google in the extension first (Setup).');
+    if (!(await hasGmailRead())) return { needsPermission: true, list: [] };
+    const s = await settings();
+    const sites = createSites();
+    try {
+        return await followUps({
+            store: new SheetStore(sheetsApi, s.sheetId, me.email), gmail, uplevel: sites.uplevel, me, personal: s.personal || {}, allTopics: true,
+        });
+    } finally {
+        await sites.close();
+    }
+}
+
+/** Follow up now with the learners ticked on the Follow-ups page (by hand: no waiting for the days). */
+async function followUpNow(keys) {
+    const { running } = await chrome.storage.session.get('running');
+    if (running && Date.now() - running < LOCK_MAX_MS) return { error: 'A run is already in progress. Try again when it finishes.' };
+    const me = await currentAccount();
+    if (!me) return { error: 'Connect Google in the extension first (Setup).' };
+    if (!(await hasGmailRead())) return { needsPermission: true, list: [], created: [], failed: [] };
+    await chrome.storage.session.set({ running: Date.now(), progress: 'Starting follow-ups', stopRequested: false });
+    chrome.action.setBadgeText({ text: '…' });
+    const s = await settings();
+    const sites = createSites();
+    let out;
+    try {
+        out = await followUps({
+            store: new SheetStore(sheetsApi, s.sheetId, me.email), gmail, uplevel: sites.uplevel, me, personal: s.personal || {},
+            keys, force: true, create: true, allTopics: true,
+            onProgress: setProgress,
+            shouldStop: async () => !!(await chrome.storage.session.get('stopRequested')).stopRequested,
+        });
+    } catch (e) {
+        out = { error: String((e && e.message) || e), list: [], created: [], failed: [], problems: [] };
+    } finally {
+        await sites.close();
+        await chrome.storage.session.remove(['running', 'progress', 'stopRequested']);
+    }
+    // Shown in Activity with the runs
+    const entry = {
+        at: new Date().toISOString(), trigger: 'followup', mode: s.personal && s.personal.mode === 'send' ? 'send' : 'draft',
+        drafted: [], skipped: [], failed: [], problems: out.problems || [], error: out.error || null, stopped: !!out.stopped,
+        pendingDecisions: { added: 0, forMe: 0, waiting: 0 }, unplacedAdded: [], unplacedLow: [], noSender: [],
+        followUps: { created: out.created || [], failed: out.failed || [], checked: (out.list || []).length, error: out.error || null, needsPermission: !!out.needsPermission },
+    };
+    const { runs = [], lastRun } = await chrome.storage.local.get(['runs', 'lastRun']);
+    await chrome.storage.local.set({ runs: [entry, ...runs].slice(0, 15) });
+    await updateBadge(lastRun || entry);
+    return out;
 }
 
 async function updateBadge(summary) {
@@ -72,6 +137,9 @@ function notify(summary) {
         message = summary.error;
     } else {
         const parts = [summary.mode === 'send' ? `${summary.drafted.length} email(s) sent from your Gmail` : `${summary.drafted.length} draft(s) created in your Gmail`];
+        const f = summary.followUps;
+        if (f && f.created.length) parts.push(`${f.created.length} follow-up(s) ${summary.mode === 'send' ? 'sent' : 'drafted'}`);
+        if (f && f.needsPermission) parts.push('follow-ups need you to click Allow follow-ups');
         if (summary.failed.length) parts.push(`${summary.failed.length} failed`);
         if (summary.pendingDecisions.forMe) parts.push(`${summary.pendingDecisions.forMe} class(es) need you to pick a tab`);
         message = `${parts.join(', ')}.`;
@@ -128,16 +196,28 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
         if (msg.type === 'run') {
             const { running } = await chrome.storage.session.get('running');
             if (running && Date.now() - running < LOCK_MAX_MS) return { started: false, error: 'A run is already in progress.' };
-            doRun('manual'); // not awaited: the pages follow progress through storage
+            let range = null;
+            if (msg.range) {
+                try { range = checkRange(msg.range); } catch (e) { return { started: false, error: e.message }; }
+            }
+            doRun('manual', range); // not awaited: the pages follow progress through storage
             return { started: true };
         }
+        if (msg.type === 'followups:list') return followUpList();
+        if (msg.type === 'followups:send') return followUpNow(Array.isArray(msg.keys) ? msg.keys : []);
+        if (msg.type === 'stop') {
+            const { running } = await chrome.storage.session.get('running');
+            if (!running) return { stopped: false, error: 'No run is going.' };
+            await chrome.storage.session.set({ stopRequested: true, progress: 'Finishing the email in hand' });
+            return { stopped: true };
+        }
         if (msg.type === 'status') {
-            const [{ running, progress }, local] = await Promise.all([
-                chrome.storage.session.get(['running', 'progress']),
+            const [{ running, progress, stopRequested }, local] = await Promise.all([
+                chrome.storage.session.get(['running', 'progress', 'stopRequested']),
                 chrome.storage.local.get(['lastRun', 'autoRun', 'google', 'personal']),
             ]);
             return {
-                running: !!running, progress: progress || '',
+                running: !!running, progress: progress || '', stopping: !!(running && stopRequested),
                 lastRun: local.lastRun || null, sheetId: TEAM_SHEET_ID, autoRun: local.autoRun !== false,
                 google: local.google || null, nextRun: nextSlot(Date.now(), slotsOf(local.personal)),
                 mode: local.personal && local.personal.mode === 'send' ? 'send' : 'draft',

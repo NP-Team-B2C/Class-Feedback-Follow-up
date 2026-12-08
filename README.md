@@ -63,8 +63,32 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
   email the same learner about the same class.
 - **When:** each person picks their own days and times (Settings → Schedule, India time; by
   default Mondays 10:00 and Fridays 12:00), while Chrome is open. A missed run
-  happens the next time Chrome opens. Each run looks at the last 7 days of classes, up to
-  yesterday, and skips anyone already done.
+  happens the next time Chrome opens. Each run looks at the last 7 days of classes and today
+  (a US class on Thursday evening is rated on Friday morning in India), and skips anyone
+  already done. **Run now** can also check dates you pick, and a run can be stopped midway:
+  drafts already made stay, and the learners not reached yet are left for the next run.
+
+## Follow-ups
+
+When a learner hasn't replied, the Sender can follow up: a reply in the same Gmail thread, to the
+same people, with "Re:" and the first email's subject.
+- **Only while there's no reply.** Follow-up 1 goes only if the learner didn't answer the email;
+  follow-up 2 only if they didn't answer follow-up 1; and so on, up to the number the person
+  picked (1–3). Out-of-office replies don't count as replies, and colleagues in the thread don't either.
+- **Days count from sending.** The wait (3 days unless the person changes it) starts when the
+  email, or the last follow-up, was actually sent from Gmail, not when the draft was made. A
+  follow-up draft waiting in Gmail holds back the next one.
+- **Automatic or by hand.** Automatic follow-ups are **off** by default: each person turns them
+  on in Settings → Follow-ups and chooses how many, the days, and the tabs or topics. The
+  **Follow-ups** page lists every learner emailed about a class in the last 30 days with where
+  they stand (due, waiting, replied, not sent yet…), and **Follow up now** sends the next
+  follow-up to the ticked learners without waiting for the days.
+- **Same mode as the emails:** drafts to review, or sent straight away for someone who chose sending.
+- **Gmail read access.** To see sends and replies, follow-ups need to read the person's Gmail;
+  each person allows it once (**Allow follow-ups**). Runs work without it. Only the feedback
+  threads are read, plus a search of Sent mail for learners emailed before thread IDs were kept.
+- **In the sheet:** the Drafted tab has a **Thread ID** column, and a **Follow-ups** tab
+  records each follow-up (still no learner names or emails).
 
 ## Customising
 
@@ -72,7 +96,9 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
 |---|---|
 | Your topics, Senders, CC lists | Class Feedback Follow-up → Topics, or directly in the sheet. Both are logged in the Change log tab |
 | Team email template, limits, lookback days, ratings question | The sheet's **Settings** tab (`subject`, `body`, `overall_below`, `any_question_at_or_below`, `lookback_days`, `metabase_question`) |
-| Your own version of the email, your sign-off name | Class Feedback Follow-up → Email |
+| Team follow-up texts | The sheet's **Settings** tab (`followup_1_body`, `followup_2_body`, `followup_3_body`) |
+| Your own version of the email or a follow-up, your sign-off name | Class Feedback Follow-up → Email |
+| Follow-ups: automatic or not, how many, days, topics | Class Feedback Follow-up → Settings → Follow-ups (your own) |
 | Drafts or send automatically (your emails only) | Class Feedback Follow-up → Settings → How emails go out |
 | Turn automatic runs off | Class Feedback Follow-up → Settings → Schedule |
 | Light or dark look | Class Feedback Follow-up → Settings → Appearance (System follows your computer) |
@@ -93,6 +119,8 @@ the Curriculum Development follow-up; anyone can switch to their own version on 
   email asks only about those. If only the overall average was low, it asks about their
   lowest-rated ones. The wording is in `QUESTION_BULLETS` in `lib/config.js`.
 - A sheet still holding an earlier default email, unedited, gets the current one on its next load.
+- Follow-ups can use all of these except `{low_areas}` and `{low_area_questions}`: the sheet
+  doesn't keep learners' ratings.
 
 ## Privacy
 

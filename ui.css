@@ -72,6 +72,8 @@
 .hue-graphite { --c: var(--graphite); --tile: #6b768a; }
 
 * { box-sizing: border-box; }
+/* hidden always hides, even on elements whose class sets a display */
+[hidden] { display: none !important; }
 html, body { margin: 0; min-height: 100%; }
 body {
     font: 14px/1.45 var(--font);
@@ -321,6 +323,7 @@ select.input { padding: 0 8px; cursor: pointer; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.card-row { margin-top: 12px; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-1); color: inherit; text-decoration: none; }
 .stat {
     border-radius: var(--r); box-shadow: var(--shadow-1); padding: 15px 17px 16px;
     background: linear-gradient(180deg, color-mix(in srgb, var(--c, var(--accent)) calc(var(--soft) / 2), var(--surface)), var(--surface) 70%);
@@ -339,6 +342,20 @@ select.input { padding: 0 8px; cursor: pointer; }
 .banner.bad { background: var(--bad-soft); }
 .banner.warn { background: var(--warn-soft); }
 .banner.info { background: var(--accent-soft); }
+.banner.good { background: var(--good-soft); }
+.banner.plain { background: var(--fill-2); }
+
+/* ---------- Follow-ups ---------- */
+.fu-group + .fu-group { border-top: 1px solid var(--sep); }
+.fu-group-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px 4px; font-weight: 600; font-size: 13.5px; }
+.fu-group-head .row-icon { width: 26px; height: 26px; border-radius: 8px; }
+.fu-check { width: 18px; height: 18px; flex: none; accent-color: var(--accent); margin: 0; }
+.fu-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--sep); background: var(--surface); border-radius: 0 0 var(--r) var(--r); }
+.topic-pick { padding: 4px 18px 14px 62px; display: grid; gap: 6px; }
+.topic-pick label { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; }
+.topic-pick .sub { padding-left: 26px; display: grid; gap: 4px; }
+.topic-pick input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+.email-tabs { margin-bottom: 16px; }
 .banner .row-icon { background: var(--surface); }
 .banner-title { font-weight: 600; }
 .banner-text { color: var(--text); opacity: .85; margin-top: 2px; white-space: pre-wrap; }

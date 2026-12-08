@@ -1,7 +1,68 @@
 import { kypDate } from '../lib/topic-sync.js';
 import { GOOGLE_CLIENT_ID, METABASE_URL, UPLEVEL_URL, TEAM_QUESTION_ID, DEFAULT_SLOTS, TEAM_SHEET_URL } from '../lib/config.js';
 import { slotsOf, describeSlots, DAY_CHOICES, parseDay, timeText, onDay, isDefaultSlots } from '../lib/schedule.js';
-import { html, icon, avatar, nameOf, toast, whenLong, relative, plural, segmented, getTheme, setTheme } from './kit.js';
+import { followUpPrefs } from '../lib/followups.js';
+import { myRoles } from '../lib/roles.js';
+import { PLACE_SEP } from '../lib/routing.js';
+import { html, icon, avatar, nameOf, toast, whenLong, relative, plural, segmented, toggle, getTheme, setTheme } from './kit.js';
+
+/** The tabs and topics this person is Sender for, to choose from for follow-ups */
+function senderTopics(ctx) {
+    const byTab = new Map();
+    for (const r of Object.values(myRoles(ctx.state.model.tabs, ctx.me()))) {
+        if (r.role !== 'Sender') continue;
+        if (!byTab.has(r.tab)) byTab.set(r.tab, []);
+        if (!byTab.get(r.tab).includes(r.topic)) byTab.get(r.tab).push(r.topic);
+    }
+    return [...byTab.entries()].map(([tab, topics]) => ({ tab, topics }));
+}
+
+function followUpGroup(ctx) {
+    const s = ctx.state;
+    const p = followUpPrefs(s.personal);
+    const chosen = p.topics === 'all' ? null : new Set(p.topics);
+    const mine = s.model ? senderTopics(ctx) : [];
+    return html`
+        <div class="group-title" id="followups">Follow-ups</div>
+        <div class="group">
+            <div class="row">
+                <div class="row-icon hue-indigo">${icon('reply', 'sm')}</div>
+                <div class="row-main"><div class="row-title">Follow up automatically</div>
+                    <div class="row-sub">${p.auto
+                        ? `Each run sends up to ${plural(p.count, 'follow-up')}, ${p.days} days after each email, while there's no reply`
+                        : 'Off: follow up by hand on the Follow-ups page'}</div></div>
+                ${toggle('fu-auto', p.auto, 'Follow up automatically')}
+            </div>
+            <div class="row">
+                <div class="row-main"><div class="row-title">Number of follow-ups</div>
+                    <div class="row-sub">Each one goes only if the learner hasn't replied to the one before</div></div>
+                ${segmented('fu-count', [1, 2, 3].map((n) => ({ value: String(n), label: String(n) })), String(p.count))}
+            </div>
+            <div class="row">
+                <div class="row-main"><div class="row-title">Days to wait</div>
+                    <div class="row-sub">After the email, or the last follow-up, was sent</div></div>
+                <input class="input" type="number" min="1" max="60" value="${p.days}" data-change="fu-days" style="width:80px" aria-label="Days to wait">
+            </div>
+            <div class="row">
+                <div class="row-main"><div class="row-title">Topics</div>
+                    <div class="row-sub">${chosen ? plural(chosen.size, 'tab or topic', 'tabs and topics') + ' chosen' : 'Every topic you are Sender for'}</div></div>
+                ${segmented('fu-topics', [{ value: 'all', label: 'All my topics' }, { value: 'chosen', label: 'Choose' }], chosen ? 'chosen' : 'all')}
+            </div>
+            ${chosen ? html`<div class="topic-pick">${mine.length ? mine.map((t) => html`
+                <label><input type="checkbox" data-change="fu-topic" data-value="${t.tab}" ${chosen.has(t.tab) ? 'checked' : ''}><b>${t.tab}</b><span class="faint small">whole tab</span></label>
+                <div class="sub">${t.topics.map((topic) => {
+                    const v = `${t.tab}${PLACE_SEP}${topic}`;
+                    return html`<label><input type="checkbox" data-change="fu-topic" data-value="${v}" ${chosen.has(v) || chosen.has(t.tab) ? 'checked' : ''} ${chosen.has(t.tab) ? 'disabled' : ''}>${topic}</label>`;
+                })}</div>`) : html`<div class="small muted">You aren't Sender for any topic yet.</div>`}</div>` : ''}
+            ${!s.gmailRead ? html`<div class="row">
+                <div class="row-icon warn">${icon('lock', 'sm')}</div>
+                <div class="row-main"><div class="row-title">Follow-ups need to see your Gmail</div>
+                    <div class="row-sub">To check whether each learner replied. Asked once; runs work without it.</div></div>
+                <button class="btn sm primary" data-action="fu-allow">Allow follow-ups</button>
+            </div>` : ''}
+        </div>
+        <div class="group-foot">Your own choice: it doesn't change anyone else's. Follow-ups are replies in the learner's thread, and go out the same way as your emails (${s.personal.mode === 'send' ? 'sent straight away' : 'as drafts for you to send'}). The texts are on the Email page. You can always follow up by hand on the Follow-ups page.</div>`;
+}
 
 function siteRow(name, glyph, hue, status, url) {
     const text = status === 'ok' ? 'Signed in' : status === 'no' ? 'Not signed in' : 'Not checked yet';
@@ -115,6 +176,8 @@ export function render(ctx) {
         </div></div>
         <div class="group-foot">Only affects topics where you're the Sender. Every email is recorded in the sheet either way, and no learner gets the same email twice.</div>
 
+        ${followUpGroup(ctx)}
+
         <div class="group-title" id="schedule">Schedule</div>
         <div class="group"><div class="row">
             <div class="row-icon hue-orange">${icon('calendar', 'sm')}</div>
@@ -135,7 +198,7 @@ export function render(ctx) {
             ${isDefaultSlots(slots) ? '' : html`<button class="btn sm quiet" data-action="slot-reset">Back to Mondays 10:00 and Fridays 12:00</button>`}
         </div>` : ''}
         </div>
-        <div class="group-foot">Your own times: they don't change anyone else's. India time. Chrome needs to be open; if it was closed at that time, the run happens when Chrome next opens. Each run looks at the last ${m ? m.settings.lookback_days : 7} days of classes, so running more often doesn't email anyone twice.</div>
+        <div class="group-foot">Your own times: they don't change anyone else's. India time. Chrome needs to be open; if it was closed at that time, the run happens when Chrome next opens. Each run looks at the last ${m ? m.settings.lookback_days : 7} days of classes and today, and running more often never emails anyone twice.</div>
 
         <div class="group-title">Appearance</div>
         <div class="group"><div class="row">
@@ -208,6 +271,30 @@ export function actions(ctx) {
         'slot-remove': (el) => ctx.ops.setSlots(slotsOf(ctx.state.personal).filter((_, i) => i !== Number(el.dataset.i))),
         'slot-reset': () => ctx.ops.setSlots(DEFAULT_SLOTS),
         'seg:theme': (value) => { setTheme(value); ctx.render(); },
+        'change:fu-auto': (el) => ctx.ops.saveFollowUpPrefs({ auto: el.checked }, el.checked ? 'Automatic follow-ups are on' : 'Automatic follow-ups are off'),
+        'seg:fu-count': (value) => ctx.ops.saveFollowUpPrefs({ count: Number(value) }, `Up to ${plural(Number(value), 'follow-up')} per learner`),
+        'change:fu-days': (el) => {
+            const n = Number(el.value);
+            if (!Number.isInteger(n) || n < 1 || n > 60) { ctx.render(); throw new Error('Pick from 1 to 60 days.'); }
+            return ctx.ops.saveFollowUpPrefs({ days: n }, `Follow-ups wait ${plural(n, 'day')}`);
+        },
+        'seg:fu-topics': (value) => {
+            if (value === 'all') return ctx.ops.saveFollowUpPrefs({ topics: 'all' }, 'Follow-ups for all your topics');
+            // Start from every tab ticked, so nothing changes until the person unticks something
+            const tabs = senderTopics(ctx).map((t) => t.tab);
+            return ctx.ops.saveFollowUpPrefs({ topics: tabs.length ? tabs : 'all' }, 'Untick what you don’t want follow-ups for');
+        },
+        'change:fu-topic': (el) => {
+            const p = followUpPrefs(ctx.state.personal);
+            const set = new Set(p.topics === 'all' ? [] : p.topics);
+            const v = el.dataset.value;
+            if (el.checked) set.add(v); else set.delete(v);
+            // A whole tab covers its topics: drop single topics of a tab once the tab is ticked
+            if (el.checked && !v.includes(PLACE_SEP)) [...set].filter((x) => x.startsWith(`${v}${PLACE_SEP}`)).forEach((x) => set.delete(x));
+            if (!set.size) { ctx.render(); throw new Error('Keep at least one, or pick All my topics.'); }
+            return ctx.ops.saveFollowUpPrefs({ topics: [...set] });
+        },
+        'fu-allow': (el) => ctx.ops.allowGmailRead(el),
         copy: async (el) => { await navigator.clipboard.writeText(el.dataset.text); toast('Copied'); },
     };
 }

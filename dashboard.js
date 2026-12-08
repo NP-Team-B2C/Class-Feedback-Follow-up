@@ -1,27 +1,31 @@
 // Dashboard controller: state, data loading, routing, shared actions. Pages live in ui/page-*.js.
 import { TEAM_SHEET_ID } from './lib/config.js';
-import { connect, disconnect, currentAccount, sheetsApi } from './lib/google.js';
+import { connect, disconnect, currentAccount, sheetsApi, allowGmailRead, hasGmailRead } from './lib/google.js';
+import { followUpPrefs } from './lib/followups.js';
 import { createSites } from './lib/sites.js';
 import { SheetStore } from './lib/sheet.js';
-import { normKey } from './lib/text.js';
+import { normKey, istToday, addDays } from './lib/text.js';
 import { currentSubject } from './lib/template.js';
+import { checkRange, MAX_RUN_DAYS } from './lib/run.js';
 import { myRoles, diffRoles, absorbOwnChange } from './lib/roles.js';
 import { nextSlot, lastSlot, slotsOf, cleanSlots, isDefaultSlots } from './lib/schedule.js';
 import { pendingUpdates, appliedAlready } from './lib/topic-sync.js';
 import { placesOf, entriesAt, needsNewDecision } from './lib/routing.js';
-import { html, mount, icon, avatar, nameOf, toast, confirmDialog, busy, whenLong } from './ui/kit.js';
+import { html, mount, icon, avatar, nameOf, toast, confirmDialog, busy, whenLong, openLayer, segmented } from './ui/kit.js';
 import * as overview from './ui/page-overview.js';
 import * as topics from './ui/page-topics.js';
 import * as decisions from './ui/page-decisions.js';
 import * as activity from './ui/page-activity.js';
 import * as email from './ui/page-email.js';
 import * as settings from './ui/page-settings.js';
+import * as followups from './ui/page-followups.js';
 
-const PAGES = { overview, topics, decisions, activity, email, settings };
+const PAGES = { overview, topics, decisions, followups, activity, email, settings };
 const NAV = [
     ['overview', 'Overview', 'home', 'hue-blue'],
     ['topics', 'Topics', 'tag', 'hue-violet'],
     ['decisions', 'Decisions', 'signpost', 'hue-orange'],
+    ['followups', 'Follow-ups', 'reply', 'hue-indigo'],
     ['activity', 'Activity', 'clock', 'hue-teal'],
     ['email', 'Email', 'mail', 'hue-pink'],
     ['settings', 'Settings', 'sliders', 'hue-graphite'],
@@ -38,6 +42,9 @@ const state = {
     route: 'overview',
     topics: { tab: '', filter: 'all', query: '' },
     activity: { open: null },
+    gmailRead: false,
+    followups: { loading: false, data: null, error: null, selected: new Set(), filter: '', checkedAt: null, lastResult: null },
+    emailTab: 'first',
 };
 let derived = null;
 
@@ -139,6 +146,10 @@ function renderSidebar() {
             else if (d.pending.length) badge = html`<span class="badge">${d.pending.length}</span>`;
         }
         if (r === 'activity' && d.diffs.length) badge = html`<span class="badge accent" title="Changes to your topics">${d.diffs.length}</span>`;
+        if (r === 'followups') {
+            const due = ((state.followups.data && state.followups.data.list) || []).filter((x) => x.status === 'due').length;
+            if (due) badge = html`<span class="badge" title="Follow-ups due">${due}</span>`;
+        }
         if (r === 'settings' && !ctx.ready() && !state.loading) badge = html`<span class="nav-dot" title="Setup not finished"></span>`;
         return html`<a href="#${r}" class="${state.route === r ? 'active' : ''}" title="${label}" aria-current="${state.route === r ? 'page' : 'false'}"><span class="nav-tile ${hue}">${icon(ic)}</span><span class="lbl">${label}</span>${badge}</a>`;
     }));
@@ -267,8 +278,9 @@ ctx.ops.savePersonal = async (changes) => {
     await save({ personal: state.personal });
 };
 
-ctx.ops.run = async () => {
-    if (state.personal.mode === 'send') {
+/** Run now. range: dates chosen in the Choose dates dialog ({days} or {from, to}); confirmed: send mode already agreed there. */
+ctx.ops.run = async (_el, range = null, confirmed = false) => {
+    if (state.personal.mode === 'send' && !confirmed) {
         const ok = await confirmDialog({
             title: 'Run and send emails now?',
             message: 'Sending is on, so learners will receive the emails straight away.',
@@ -276,10 +288,150 @@ ctx.ops.run = async () => {
         });
         if (!ok) return;
     }
-    const r = await chrome.runtime.sendMessage({ type: 'run' });
+    const r = await chrome.runtime.sendMessage({ type: 'run', range });
     if (r && r.error) throw new Error(r.error);
     await refreshStatus();
     render();
+};
+
+/** Run now for dates the person picks: the last N days and today, or a from–to range. */
+ctx.ops.runWithDates = () => {
+    const lookback = state.model ? state.model.settings.lookback_days : 7;
+    const today = istToday();
+    const earliest = addDays(today, -MAX_RUN_DAYS);
+    const send = state.personal.mode === 'send';
+    let kind = 'days';
+    const { box, close } = openLayer(html`
+        <h2 class="dialog-title">Run for chosen dates</h2>
+        <p class="dialog-text">Pick which class dates to check. Learners already drafted or emailed are never drafted again, whatever you pick.</p>
+        <div style="margin:14px 0 16px">${segmented('range-kind', [{ value: 'days', label: 'Last few days' }, { value: 'dates', label: 'From – to' }], kind)}</div>
+        <div data-kind="days" class="row-flex">
+            <span>The last</span>
+            <input class="input" id="range-days" type="number" min="1" max="${MAX_RUN_DAYS}" value="${lookback}" style="width:84px" aria-label="Number of days">
+            <span>days, and today</span>
+        </div>
+        <div data-kind="dates" class="row-flex" hidden>
+            <label class="field" style="flex:1"><span class="label">From</span><input class="input" id="range-from" type="date" min="${earliest}" max="${today}" value="${addDays(today, -lookback)}"></label>
+            <label class="field" style="flex:1;margin-top:0"><span class="label">To</span><input class="input" id="range-to" type="date" min="${earliest}" max="${today}" value="${today}"></label>
+        </div>
+        <div class="small" id="range-error" style="color:var(--bad);min-height:18px;margin-top:10px"></div>
+        ${send ? html`<p class="small muted" style="margin:0">Sending is on, so learners receive the emails straight away.</p>` : ''}
+        <div class="dialog-actions">
+            <button class="btn" data-x="no">Cancel</button>
+            <button class="btn ${send ? 'danger-fill' : 'primary'}" data-x="yes">${icon('play', 'sm')} ${send ? 'Run and send' : 'Run'}</button>
+        </div>`);
+    const $in = (id) => box.querySelector(`#${id}`);
+    const go = async () => {
+        const range = kind === 'days' ? { days: $in('range-days').value } : { from: $in('range-from').value, to: $in('range-to').value };
+        try {
+            checkRange(range);
+        } catch (e) {
+            $in('range-error').textContent = e.message;
+            return;
+        }
+        close();
+        await guard(() => ctx.ops.run(null, kind === 'days' ? { days: Number(range.days) } : range, true));
+    };
+    box.addEventListener('click', (e) => {
+        const seg = e.target.closest('[data-seg]');
+        if (seg) {
+            kind = seg.dataset.value;
+            box.querySelectorAll('[data-seg]').forEach((b) => { const on = b === seg; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+            box.querySelectorAll('[data-kind]').forEach((d) => { d.hidden = d.dataset.kind !== kind; });
+            $in('range-error').textContent = '';
+            return;
+        }
+        const b = e.target.closest('[data-x]');
+        if (!b) return;
+        if (b.dataset.x === 'no') close();
+        else go();
+    });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); go(); } });
+};
+
+ctx.ops.stop = async (btn) => {
+    if (btn) btn.disabled = true;
+    const r = await chrome.runtime.sendMessage({ type: 'stop' });
+    if (r && r.error) throw new Error(r.error);
+    await refreshStatus();
+    const live = $('live-run');
+    if (live) mount(live, overview.runBlock(ctx));
+    toast('Stopping: drafts already made stay, the rest are picked up by the next run');
+};
+
+// ---------- Follow-ups ----------
+
+/** Google's consent window for reading Gmail. Returns true once allowed. */
+ctx.ops.allowGmailRead = async (btn) => {
+    await busy(btn, allowGmailRead, 'Waiting for Google…');
+    state.gmailRead = true;
+    state.followups.error = null;
+    toast('Follow-ups can now see replies in your Gmail');
+    render();
+    return true;
+};
+
+/** Read every emailed learner's thread (the Follow-ups page). */
+ctx.ops.loadFollowUps = async (fresh = false) => {
+    const f = state.followups;
+    if (f.loading) return;
+    f.loading = true;
+    f.error = null;
+    if (fresh) f.data = null;
+    render();
+    try {
+        const res = await chrome.runtime.sendMessage({ type: 'followups:list' });
+        if (res && res.needsPermission) { state.gmailRead = false; f.data = null; }
+        else if (res && res.error && !(res.list && res.list.length)) { f.error = res.error; f.data = null; }
+        else { f.data = res; f.checkedAt = Date.now(); }
+    } catch (e) {
+        f.error = String((e && e.message) || e);
+    } finally {
+        f.loading = false;
+    }
+    if (state.route === 'followups') render(); else renderSidebar();
+};
+
+/** Follow up now with the ticked learners (no waiting for the days). */
+ctx.ops.followUpNow = async (keys, btn) => {
+    if (!keys.length) return;
+    const send = state.personal.mode === 'send';
+    if (send) {
+        const ok = await confirmDialog({
+            title: `Send ${keys.length === 1 ? 'a follow-up' : `${keys.length} follow-ups`} now?`,
+            message: 'Sending is on, so learners receive them straight away, as a reply to your earlier email.',
+            confirm: 'Send now', danger: true,
+        });
+        if (!ok) return;
+    }
+    const res = await busy(btn, () => chrome.runtime.sendMessage({ type: 'followups:send', keys }), send ? 'Sending…' : 'Drafting…');
+    if (res && res.needsPermission) { state.gmailRead = false; render(); return; }
+    if (res && res.error && !(res.created && res.created.length)) throw new Error(res.error);
+    const made = (res && res.created) || [];
+    const failed = (res && res.failed) || [];
+    const text = `${made.length} ${send ? 'sent' : 'drafted'}${failed.length ? `, ${failed.length} failed (${failed[0].reason})` : ''}`;
+    state.followups.lastResult = { at: Date.now(), text };
+    state.followups.selected.clear();
+    state.runs = (await local('runs')).runs || state.runs;
+    toast(made.length ? `Follow-ups ${text}${send ? '' : ': check your Gmail drafts'}` : `No follow-ups made${failed.length ? `: ${failed[0].reason}` : ''}`, made.length ? 'good' : 'bad');
+    await ctx.ops.loadFollowUps(true);
+};
+
+/** Save this person's follow-up choices (auto on/off, number, days, topics). */
+ctx.ops.saveFollowUpPrefs = async (changes, message) => {
+    const now = followUpPrefs(state.personal);
+    if (changes.auto && !state.gmailRead) {
+        const ok = await confirmDialog({
+            title: 'Allow follow-ups to see your Gmail?',
+            message: "Follow-ups go only to learners who haven't replied, so the extension needs to read the feedback threads in your Gmail. Google asks you next.",
+            confirm: 'Continue to Google',
+        });
+        if (!ok) { render(); return; }
+        await ctx.ops.allowGmailRead();
+    }
+    await ctx.ops.savePersonal({ followUps: { ...now, ...changes } });
+    render();
+    if (message) toast(message);
 };
 
 ctx.ops.decide = async (className, date, tab) => {
@@ -400,7 +552,9 @@ async function poll() {
         await reload();
         if (state.route === 'email') { derived = derive(); renderSidebar(); } else render();
         const r = st.lastRun;
-        if (r) toast(r.error ? 'The run stopped. See Overview for why.' : `Run finished: ${r.drafted.length} ${r.mode === 'send' ? 'sent' : 'drafted'}`, r.error ? 'bad' : 'good');
+        const verb = r && r.mode === 'send' ? 'sent' : 'drafted';
+        // Follow up now also uses the run lock, but isn't a run: it reports on its own page
+        if (r && lastAt(r) !== lastAt(before.lastRun)) toast(r.error ? 'The run stopped. See Overview for why.' : r.stopped ? `Run stopped: ${r.drafted.length} ${verb} before stopping` : `Run finished: ${r.drafted.length} ${verb}`, r.error ? 'bad' : 'good');
         return;
     }
     const live = $('live-run');
@@ -427,6 +581,7 @@ async function loadSeed() {
     state.runs = l.runs || (l.lastRun ? [l.lastRun] : []);
     state.autoRun = l.autoRun !== false;
     state.me = await currentAccount();
+    state.gmailRead = await hasGmailRead();
     await refreshStatus();
     if (!state.status.nextRun) state.status.nextRun = nextSlot(Date.now(), slotsOf(state.personal));
     if (state.me && state.sheetId) {
