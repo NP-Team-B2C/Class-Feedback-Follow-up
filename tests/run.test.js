@@ -643,3 +643,20 @@ test('Stop before any learner is claimed leaves the Drafted tab untouched', asyn
     assert.equal(drafted(api).length, 0);
     assert.equal(f.drafts.length, 0);
 });
+
+test('a run records low ratings per tab and topic, and the tab and topic of skipped learners (Overview filters)', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    const f = fakes({ rowsByDate: { '2026-11-28': [
+        r(101, 'Deep Learning I', 'Live DL1', '2026-11-28', 3),
+        r(102, 'Deep Learning I', 'Live DL1', '2026-11-28', 3),
+        r(103, 'Supervised Learning I', 'Live SL1', '2026-11-28', 2),
+        r(104, 'Nowhere Topic', 'Live X', '2026-11-28', 2),
+    ] }, people: { 101: { name: 'Ravi', email: 'ravi@example.com' } } });
+    const s = await run(api, f);
+    assert.deepEqual(s.lowBy.sort((a, b) => a.topic.localeCompare(b.topic)), [
+        { tab: 'IP Domain - ML', topic: 'Deep Learning I', n: 2 },
+        { tab: 'IP Domain - ML', topic: 'Supervised Learning I', n: 1 },
+    ]);
+    assert.equal(s.low, 4, 'the unplaced one counts in the total only');
+    assert.deepEqual(s.skipped.map((x) => [x.studentId, x.tab, x.topic]), [[102, 'IP Domain - ML', 'Deep Learning I']]);
+});

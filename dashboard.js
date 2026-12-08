@@ -2,6 +2,7 @@
 import { TEAM_SHEET_ID } from './lib/config.js';
 import { connect, disconnect, currentAccount, sheetsApi, allowGmailRead, hasGmailRead } from './lib/google.js';
 import { followUpPrefs } from './lib/followups.js';
+import { cleanFilter, DEFAULT_FILTER } from './lib/stats.js';
 import { createSites } from './lib/sites.js';
 import { SheetStore } from './lib/sheet.js';
 import { normKey, istToday, addDays } from './lib/text.js';
@@ -45,6 +46,7 @@ const state = {
     gmailRead: false,
     followups: { loading: false, data: null, error: null, selected: new Set(), filter: '', checkedAt: null, lastResult: null },
     emailTab: 'first',
+    overviewFilter: { ...DEFAULT_FILTER },
 };
 let derived = null;
 
@@ -359,6 +361,16 @@ ctx.ops.stop = async (btn) => {
     toast('Stopping: drafts already made stay, the rest are picked up by the next run');
 };
 
+/** Overview's filter (period, topics, person), remembered on this computer */
+ctx.ops.setOverviewFilter = async (changes) => {
+    const next = { ...state.overviewFilter, ...changes };
+    // Chosen dates start as the last 7 days, to adjust from there
+    if (next.period === 'dates' && !(next.from && next.to)) Object.assign(next, { from: next.from || addDays(istToday(), -6), to: next.to || istToday() });
+    state.overviewFilter = cleanFilter(next);
+    await save({ overviewFilter: state.overviewFilter });
+    render();
+};
+
 // ---------- Follow-ups ----------
 
 /** Google's consent window for reading Gmail. Returns true once allowed. */
@@ -566,7 +578,8 @@ async function loadSeed() {
 }
 
 (async function boot() {
-    const l = await local(['personal', 'snapshot', 'runs', 'autoRun', 'lastRun', 'seedDismissed']);
+    const l = await local(['personal', 'snapshot', 'runs', 'autoRun', 'lastRun', 'seedDismissed', 'overviewFilter']);
+    state.overviewFilter = cleanFilter(l.overviewFilter);
     state.seed = await loadSeed().catch(() => null);
     state.seedDismissed = l.seedDismissed || '';
     state.sheetId = TEAM_SHEET_ID;

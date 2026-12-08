@@ -1,5 +1,8 @@
 import { METABASE_URL, UPLEVEL_URL, TEAM_SHEET_URL } from '../lib/config.js';
 import { slotsOf, describeSlots } from '../lib/schedule.js';
+import { PERIODS, periodDates, periodTotals, lastRunTotals, topicOptions, peopleIn } from '../lib/stats.js';
+import { istToday } from '../lib/text.js';
+import { PLACE_SEP } from '../lib/routing.js';
 import { html, icon, whenLong, whenShort, dateShort, relative, greeting, firstWord, nameOf, plural, tabHue } from './kit.js';
 
 export function loadingPage() {
@@ -51,8 +54,80 @@ export function runBlock(ctx) {
 
 const stat = (label, value, note, hue, glyph, kind = '') => html`<div class="stat ${hue} ${kind}">
     <div class="stat-label"><span class="stat-chip">${icon(glyph)}</span>${label}</div>
-    <div class="stat-value">${Number(value || 0).toLocaleString('en-US')}</div>
+    <div class="stat-value">${value == null ? '—' : Number(value || 0).toLocaleString('en-US')}</div>
     <div class="stat-note">${note}</div></div>`;
+
+// ---------- Filter bar: period, topics, person ----------
+
+const opt = (value, label, current, disabled = false) => html`<option value="${value}" ${value === current ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${label}</option>`;
+
+function filterBar(ctx) {
+    const f = ctx.state.overviewFilter;
+    const m = ctx.state.model;
+    const me = ctx.me();
+    const r = ctx.state.status.lastRun;
+    const today = istToday();
+    // Topics: from the Drafted tab, plus the last run's own (low ratings on topics nobody emailed yet)
+    const groups = topicOptions(m ? m.drafted : [], f.person, me);
+    if (f.period === 'last' && r && r.lowBy) {
+        for (const x of r.lowBy) {
+            let g = groups.find((t) => t.tab === x.tab);
+            if (!g) { g = { tab: x.tab, topics: [] }; groups.push(g); }
+            if (!g.topics.includes(x.topic)) g.topics.push(x.topic);
+        }
+    }
+    const known = !f.topic || groups.some((g) => g.tab === f.topic || g.topics.some((t) => `${g.tab}${PLACE_SEP}${t}` === f.topic));
+    return html`<div class="filter-bar">
+        <select class="input sm" data-change="ov-period" aria-label="Period">
+            ${PERIODS.map((p) => opt(p.value, p.label, f.period, p.value === 'last' && f.person !== 'me'))}
+        </select>
+        ${f.period === 'dates' ? html`
+            <input class="input sm" type="date" data-change="ov-from" value="${f.from}" max="${today}" aria-label="From">
+            <span class="faint">–</span>
+            <input class="input sm" type="date" data-change="ov-to" value="${f.to}" max="${today}" aria-label="To">` : ''}
+        <select class="input sm" data-change="ov-topic" aria-label="Topics">
+            ${opt('', 'All topics', f.topic)}
+            ${known ? '' : opt(f.topic, f.topic, f.topic)}
+            ${groups.sort((a, b) => a.tab.localeCompare(b.tab)).map((g) => html`<optgroup label="${g.tab}">
+                ${opt(g.tab, `${g.tab} (whole tab)`, f.topic)}
+                ${g.topics.sort((a, b) => a.localeCompare(b)).map((t) => opt(`${g.tab}${PLACE_SEP}${t}`, t, f.topic))}
+            </optgroup>`)}
+        </select>
+        <select class="input sm" data-change="ov-person" aria-label="Person">
+            ${opt('me', 'Me', f.person)}
+            ${opt('team', 'Whole team', f.person)}
+            ${(m ? peopleIn(m.drafted, me) : []).map((p) => opt(p, nameOf(p), f.person))}
+        </select>
+    </div>`;
+}
+
+const topicText = (choice) => (choice ? `in ${choice}` : 'across all topics');
+
+/** Totals for a period, from the team sheet's Drafted and Follow-ups tabs */
+function periodNumbers(ctx) {
+    const f = ctx.state.overviewFilter;
+    const m = ctx.state.model;
+    const label = PERIODS.find((p) => p.value === f.period).label;
+    const range = periodDates(f);
+    const who = f.person === 'me' ? 'by you' : f.person === 'team' ? 'by the team' : `by ${nameOf(f.person)}`;
+    const head = html`<div class="stats-head"><div class="section-label">${label}${range ? html`<span class="faint">· ${range.from === range.to ? dateShort(range.from) : `${dateShort(range.from)} – ${dateShort(range.to)}`}</span>` : ''}</div>${filterBar(ctx)}</div>`;
+    if (!m) return html`${head}<div class="card"><div class="row-flex muted">${icon('info', 'sm')} The team sheet is loading…</div></div>`;
+    if (!range) return html`${head}<div class="card"><div class="row-flex muted">${icon('calendar', 'sm')} Pick both dates.</div></div>`;
+    const t = periodTotals(m, f, ctx.me());
+    const where = f.topic ? ` · ${f.topic}` : '';
+    return html`${head}
+        <div class="stats">
+            ${stat('Emails', t.emails, `drafted or sent ${who}${where}`, 'hue-blue', 'inbox')}
+            ${stat('Follow-ups', t.followUps, `drafted or sent ${who}${where}`, 'hue-indigo', 'reply')}
+            ${stat('Skipped', t.skipped, t.skipped ? 'no email found on Uplevel' : 'nothing skipped', 'hue-graphite', 'skip')}
+            ${stat('Failed', t.failed, t.failed ? 'tried again on later runs' : 'no failures', t.failed ? 'hue-pink' : 'hue-green', t.failed ? 'alert' : 'checkCircle', t.failed ? 'bad' : '')}
+        </div>`;
+}
+
+/** The numbers under the run card: the last run, or totals for the period chosen */
+export function numbers(ctx) {
+    return ctx.state.overviewFilter.period === 'last' ? lastRun(ctx.state.status.lastRun, ctx) : periodNumbers(ctx);
+}
 
 function fixFor(error) {
     if (/metabase/i.test(error)) return html`<a class="btn sm" href="${METABASE_URL}" target="_blank" style="margin-top:10px">${icon('external', 'xs')} Open Metabase to sign in</a>`;
@@ -61,31 +136,34 @@ function fixFor(error) {
     return '';
 }
 
-export function lastRun(r) {
+export function lastRun(r, ctx) {
+    const bar = ctx ? filterBar(ctx) : '';
+    const topic = ctx ? ctx.state.overviewFilter.topic : '';
     if (!r) {
-        return html`<div class="section-label">Last run</div>
+        return html`<div class="stats-head"><div class="section-label">Last run</div>${bar}</div>
             <div class="card"><div class="row-flex muted">${icon('info', 'sm')} No runs yet. Click <b>Run now</b> to try it: in drafts mode nothing reaches learners until you send it.</div></div>`;
     }
     const when = `${whenShort(Date.parse(r.at))} · ${r.trigger === 'schedule' ? 'scheduled' : 'run by you'}${r.stopped ? ' · stopped by you' : ''}`;
     if (r.error) {
-        return html`<div class="section-label">Last run · ${when}</div>
+        return html`<div class="stats-head"><div class="section-label">Last run · ${when}</div>${bar}</div>
             <div class="banner bad"><div class="row-icon bad">${icon('alert')}</div>
             <div><div class="banner-title">The run stopped before finishing</div><div class="banner-text">${r.error}</div>${fixFor(r.error)}</div></div>`;
     }
     const sent = r.mode === 'send';
     const f = r.followUps;
-    return html`<div class="section-label">Last run · ${when}${r.from ? html`<span class="faint">· classes ${dateShort(r.from)} – ${dateShort(r.to)}</span>` : ''}</div>
+    const t = lastRunTotals(r, topic);
+    return html`<div class="stats-head"><div class="section-label">Last run · ${when}${r.from ? html`<span class="faint">· classes ${dateShort(r.from)} – ${dateShort(r.to)}</span>` : ''}</div>${bar}</div>
         <div class="stats">
-            ${stat('Low ratings found', r.low, 'across all topics', 'hue-orange', 'star')}
-            ${stat(sent ? 'Emails sent' : 'Drafts created', r.drafted.length, r.alreadyDone ? `${r.alreadyDone} were already done` : 'for your topics', 'hue-blue', sent ? 'send' : 'inbox')}
-            ${stat('Skipped', r.skipped.length, r.skipped.length ? 'no email found on Uplevel' : 'nothing skipped', 'hue-graphite', 'skip')}
-            ${stat('Failed', r.failed.length, r.failed.length ? 'tried again next run' : 'no failures', r.failed.length ? 'hue-pink' : 'hue-green', r.failed.length ? 'alert' : 'checkCircle', r.failed.length ? 'bad' : '')}
+            ${stat('Low ratings found', t.low, t.low == null ? 'not recorded per topic in this run' : topicText(topic), 'hue-orange', 'star')}
+            ${stat(sent ? 'Emails sent' : 'Drafts created', t.drafted, topic ? topicText(topic) : r.alreadyDone ? `${r.alreadyDone} were already done` : 'for your topics', 'hue-blue', sent ? 'send' : 'inbox')}
+            ${stat('Skipped', t.skipped, t.skipped ? 'no email found on Uplevel' : 'nothing skipped', 'hue-graphite', 'skip')}
+            ${stat('Failed', t.failed, t.failed ? 'tried again next run' : 'no failures', t.failed ? 'hue-pink' : 'hue-green', t.failed ? 'alert' : 'checkCircle', t.failed ? 'bad' : '')}
         </div>
         ${f ? html`<a class="row click card-row" href="#followups" data-go="followups">
             <div class="row-icon ${f.needsPermission || f.error ? 'warn' : 'hue-indigo'}">${icon('reply', 'sm')}</div>
             <div class="row-main"><div class="row-title">${f.needsPermission ? 'Follow-ups are on, but need you to allow them'
                 : f.error ? "Follow-ups didn't run"
-                : `${plural(f.created.length, 'follow-up')} ${sent ? 'sent' : 'drafted'}`}</div>
+                : `${plural(t.followUps, 'follow-up')} ${sent ? 'sent' : 'drafted'}${topic ? ` ${topicText(topic)}` : ''}`}</div>
                 <div class="row-sub">${f.needsPermission ? 'Open Follow-ups and click Allow follow-ups'
                     : f.error || `${plural(f.checked, 'learner')} checked for replies${f.failed.length ? ` · ${f.failed.length} failed` : ''}`}</div></div>
             ${icon('chevron', 'chev sm')}
@@ -219,7 +297,7 @@ export function render(ctx) {
             <p class="subtitle">Here's where your follow-ups with learners stand.</p>
         </div></header>
         <div id="live-run">${runBlock(ctx)}</div>
-        ${lastRun(s.status.lastRun)}
+        ${numbers(ctx)}
         <div class="grid-2" style="margin-top:24px">${attention(ctx)}${myTopics(ctx)}</div>
     </div>`;
 }
@@ -228,6 +306,11 @@ export function actions(ctx) {
     return {
         run: (el) => ctx.ops.run(el),
         'run-dates': () => ctx.ops.runWithDates(),
+        'change:ov-period': (el) => ctx.ops.setOverviewFilter({ period: el.value }),
+        'change:ov-topic': (el) => ctx.ops.setOverviewFilter({ topic: el.value }),
+        'change:ov-person': (el) => ctx.ops.setOverviewFilter({ person: el.value }),
+        'change:ov-from': (el) => ctx.ops.setOverviewFilter({ from: el.value }),
+        'change:ov-to': (el) => ctx.ops.setOverviewFilter({ to: el.value }),
         stop: (el) => ctx.ops.stop(el),
         connect: (el) => ctx.ops.connect(el),
         'check-sites': (el) => ctx.ops.checkSites(el),

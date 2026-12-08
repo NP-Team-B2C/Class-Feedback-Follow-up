@@ -102,6 +102,7 @@ same people, with "Re:" and the first email's subject.
 | Drafts or send automatically (your emails only) | Class Feedback Follow-up → Settings → How emails go out |
 | Turn automatic runs off | Class Feedback Follow-up → Settings → Schedule |
 | Light or dark look | Class Feedback Follow-up → Settings → Appearance (System follows your computer) |
+| Which numbers Overview shows | The filters above them: **period** (last run, today, last 7 or 30 days, chosen dates), **topics** (a tab or one topic), **person** (you, the whole team, or one person). Periods add up the team sheet's Drafted and Follow-ups tabs; the choice is remembered on this computer |
 
 When the KYPs change, the topic list in `seed/topics.json` is updated and pushed. After
 reloading the extension, one person clicks **Topics → Review → Update the sheet**. New topics are

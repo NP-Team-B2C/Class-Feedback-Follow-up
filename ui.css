@@ -323,6 +323,10 @@ select.input { padding: 0 8px; cursor: pointer; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stats-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 28px 4px 10px; }
+.stats-head .section-label { margin: 0 0 6px; }
+.filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.input.sm { height: 30px; width: auto; max-width: 240px; padding: 0 8px; font-size: 13px; border-radius: 8px; }
 .card-row { margin-top: 12px; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-1); color: inherit; text-decoration: none; }
 .stat {
     border-radius: var(--r); box-shadow: var(--shadow-1); padding: 15px 17px 16px;
