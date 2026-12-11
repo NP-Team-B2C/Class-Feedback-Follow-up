@@ -77,6 +77,20 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
     **Move to another program or section** (its Sender, CC, notes and Also matches go with it),
     or **Send back to New topics** (it and its other names are new again, for anyone to place).
     The **×** on an Also matches name there takes a wrongly linked name out; it goes back to New topics.
+- **Renaming.** On Topics, the ✎ next to a program's or a section's name renames it, and **Rename**
+  in a topic's panel renames the topic.
+  - A program is its tab; a section's rows all take the new name, so Senders and CCs stay.
+  - Class decisions and Cohorts rows that name the program or section are updated in the sheet.
+  - A renamed topic keeps getting ratings under its old name (it goes into Also matches) unless
+    the box is unticked. Also matches names and cohort texts can't be renamed: they must match
+    Uplevel, so they're removed and added instead.
+  - Renames are written to the Change log, which everyone's extension reads, so names remembered
+    elsewhere follow them: each person's follow-up topics and Overview filter, older Drafted rows
+    (shown under the program's new name; the sheet keeps what was written), and the bundled KYP
+    topic list for a renamed program. A later KYP update may still offer to put a renamed KYP
+    topic or section back under its KYP name; its review shows that before anything changes.
+  - "Older curriculum" can't be renamed, and two sections of a program can't share a name (move
+    the topics instead).
   - A class with no topic in Uplevel goes by its class name instead.
 - **Each learner gets one email per class.** Every draft or sent email is recorded in the
   sheet's **Drafted** tab, as Uplevel student IDs only, and claimed there first. So two people never
@@ -116,6 +130,7 @@ same people, with "Re:" and the first email's subject.
 |---|---|
 | Your topics, Senders, CC lists | Class Feedback Follow-up → Topics, or directly in the sheet. Both are logged in the Change log tab |
 | New programs, sections and topics; new Uplevel names of a topic; topics with no emails | Class Feedback Follow-up → Topics (New topics, + New program, + New section, + Add topic) |
+| Names of programs, sections and topics | Class Feedback Follow-up → Topics (✎ next to a program or section, **Rename** in a topic's panel) |
 | Team email template, limits, lookback days, ratings question | The sheet's **Settings** tab (`subject`, `body`, `overall_below`, `any_question_at_or_below`, `lookback_days`, `metabase_question`) |
 | Team follow-up texts | The sheet's **Settings** tab (`followup_1_body`, `followup_2_body`, `followup_3_body`) |
 | Your own version of the email or a follow-up, your sign-off name | Class Feedback Follow-up → Email |
@@ -163,6 +178,7 @@ node tools/make-key.js    # only if the extension ID ever has to change (then re
   - `sheet.js` reads and writes the team sheet.
   - `routing.js`, `claims.js`, `ratings.js` and `schedule.js` are pure functions.
   - `new-topics.js`: new topics (rows to insert into a tab, cohort text, catch-up days, similar names), pure.
+  - `renames.js`: renames read from the Change log, and the names that follow them, pure.
   - `google.js` handles sign-in, Sheets and Gmail.
   - `sites.js` calls Metabase and Uplevel with the browser's logins.
 - `background.js`: schedule and runs. `dashboard.*` is the app shell and controller, `ui/page-*.js` are its pages, `ui/kit.js` is the small UI kit (templating, icons, dialogs, toasts), `ui.css` the design system (light and dark). `popup.*` is the toolbar popup.

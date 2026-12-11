@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Class Feedback Follow-up",
   "short_name": "Feedback Follow-up",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Drafts feedback emails in your Gmail to learners who rated a live class low, for the topics you own.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0pU1QcxB4pA6NIp002K1tdN9tteNOpzy7hp1k4c+9+iJlqVZDb/EKljteYQjVtjx4YXjWoYi4r0kvQQfYviU4WHgzrgPm9u2Ux0G4N9UZUyTqZgkNLvY/WyTKWiaiVzK7kPPdV3DlqhxgLqj1HfDjmkVgMHEwRo4ma12mti9PLNpSR0Xlxrc5N73D+a7XPLIQxtpKiaQ9J5Jf6tVIbxIDMeEXB+AaYYZ8Cjrd7dMTtDbdb41iVTS28ZPTBgODp3NJ5j3so0p9cvUZsPd+uT6hE8vvlnbPtxMF5x6y54sJs6iyqRCI22tpb2T5FH2cV0IXL5gV7uZf4cNOZWaMJljOwIDAQAB",
   "permissions": [

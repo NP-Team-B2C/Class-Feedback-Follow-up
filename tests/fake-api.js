@@ -82,6 +82,15 @@ export class FakeSheetsApi {
         return id;
     }
 
+    async renameSheet(id, from, to) {
+        const book = this.books.get(id);
+        if (!book.has(from)) throw new Error(`There's no tab called “${from}”.`);
+        // Rebuilt so the tab keeps its place
+        const entries = [...book.entries()].map(([t, rows]) => [t === from ? to : t, rows]);
+        book.clear();
+        for (const [t, rows] of entries) book.set(t, rows);
+    }
+
     async addSheets(id, titles) {
         for (const t of titles) this.books.get(id).set(t, []);
     }

@@ -72,6 +72,7 @@ function sectionCard(t, section, entries, total, me) {
     return html`<section class="card flush section-card ${tabHue(t.name)}">
         <div class="section-head">
             <div class="section-name">${section}</div>
+            ${normKey(section) !== normKey(OLDER) ? html`<button class="btn sm icon-only quiet rename-btn" data-action="rename-section" data-tab="${t.name}" data-section="${section}" title="Rename section" aria-label="Rename section ${section}">${icon('pencil', 'xs')}</button>` : ''}
             <span class="faint small">${plural(total, 'topic')}</span>
             <div class="spacer"></div>
             ${d ? html`<div class="section-default" title="Applies to every topic in this section that has no Sender of its own">
@@ -154,7 +155,7 @@ function tabView(ctx, t) {
     return html`
         <div class="topic-head">
             <div>
-                <h2 class="${tabHue(t.name)}"><span class="tab-dot"></span>${t.name}</h2>
+                <h2 class="${tabHue(t.name)}"><span class="tab-dot"></span>${t.name}<button class="btn sm icon-only quiet rename-btn" data-action="rename-program" data-tab="${t.name}" title="Rename program" aria-label="Rename program ${t.name}">${icon('pencil', 'xs')}</button></h2>
                 <div class="small muted" style="margin-top:3px">${plural(t.entries.length, 'topic')} · ${open ? html`<span class="text-warn">${open} without a Sender</span>` : 'all have a Sender'}${mine ? ` · you're on ${mine}` : ''}</div>
             </div>
             <div class="row-flex">
@@ -234,6 +235,45 @@ export function render(ctx) {
     </div>`;
 }
 
+// ---------- Rename ----------
+
+/**
+ * Ask for a new name. keep: label of a "keep the old name" box, ticked to start with.
+ * @returns {Promise<{name, keep} | null>} null when cancelled or unchanged
+ */
+export function renameDialog({ title, text, label, value, keep = '' }) {
+    return new Promise((resolve) => {
+        let done = false;
+        const finish = (v) => { if (!done) { done = true; resolve(v); } };
+        const { box, close } = openLayer(html`
+            <h2 class="dialog-title">${title}</h2>
+            ${text ? html`<p class="dialog-text">${text}</p>` : ''}
+            <div class="field"><label class="label" for="rn-name">${label}</label>
+                <input class="input" id="rn-name" value="${value}" autocomplete="off">
+                ${keep ? html`<label class="rn-keep"><input type="checkbox" id="rn-keep" checked><span>${keep}</span></label>` : ''}
+                <div class="error-text" id="rn-err"></div></div>
+            <div class="dialog-actions" style="margin-top:20px">
+                <button class="btn" data-x="no">Cancel</button>
+                <button class="btn primary" data-x="yes">Rename</button>
+            </div>`, { onClose: () => finish(null) });
+        const input = box.querySelector('#rn-name');
+        setTimeout(() => { input.focus(); input.select(); }, 50);
+        const submit = () => {
+            const name = input.value.replace(/\s+/g, ' ').trim();
+            if (!name) { box.querySelector('#rn-err').textContent = 'Type a name.'; return; }
+            const keepBox = box.querySelector('#rn-keep');
+            finish(name === value ? null : { name, keep: keepBox ? keepBox.checked : false });
+            close();
+        };
+        box.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-x]');
+            if (!b) return;
+            if (b.dataset.x === 'yes') submit(); else close();
+        });
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    });
+}
+
 // ---------- Editor (side sheet) ----------
 
 function openEditor(ctx, t) {
@@ -247,7 +287,7 @@ function openEditor(ctx, t) {
     const { box, close } = openLayer(html`
         <div class="drawer-head">
             <div class="eyebrow">${t.tab} · ${t.section}</div>
-            <h2 class="drawer-title">${t.isSection ? `All topics in ${t.section}` : t.topic}</h2>
+            <h2 class="drawer-title">${t.isSection ? `All topics in ${t.section}` : t.topic}${!t.isSection ? html`<button class="btn sm quiet rename-btn" data-x="rename" title="Rename this topic">${icon('pencil', 'xs')} Rename</button>` : ''}</h2>
             ${!t.isSection && t.aliases.length ? html`<div class="alias-list"><span class="hint">Also gets ratings for:</span>${t.aliases.map((a) => html`<span class="token fixed alias-token">${a}<button type="button" data-x="unalias" data-name="${a}" aria-label="Remove ${a}" title="Not this topic: send “${a}” back to New topics">${icon('x', 'xs')}</button></span>`)}</div>` : ''}
             ${t.isSection ? html`<p class="hint" style="margin:6px 0 0">Applies to every topic in this section. A topic's own Sender replaces it; a topic's own CC is added to it.</p>` : ''}
             <button class="btn icon-only quiet drawer-close" data-x="close" aria-label="Close">${icon('x')}</button>
@@ -350,6 +390,16 @@ function openEditor(ctx, t) {
             if (focus === 'sender') { senderInput.value = email; err('#ed-sender-err', ''); focus = 'cc'; }
             else { if (!cc.includes(email)) cc.push(email); renderTokens(); ccInput().focus(); }
             renderSuggest();
+        } else if (x === 'rename') {
+            const r = await renameDialog({
+                title: `Rename “${t.topic}”`,
+                text: `In ${t.tab} › ${t.section}. Its Sender, CC and other names stay.`,
+                label: 'Topic name', value: t.topic,
+                keep: `Keep getting ratings Uplevel files under “${t.topic}” (added to Also matches)`,
+            });
+            if (!r) return;
+            close();
+            await ctx.ops.rename({ kind: 'topic', tab: t.tab, old: t.topic, name: r.name, keepOld: r.keep, source: src(t) }).catch((ex) => toast(String(ex.message || ex), 'bad'));
         } else if (x === 'move') {
             close();
             openPlaceDrawer(ctx, { mode: 'move', move: t });
@@ -435,6 +485,24 @@ export function actions(ctx) {
             if (again) { again.focus(); again.setSelectionRange(pos, pos); }
         },
         edit: (el) => openEditor(ctx, target(ctx, el.dataset.tab, el.dataset.row)),
+        'rename-program': async (el) => {
+            const tab = el.dataset.tab;
+            const r = await renameDialog({
+                title: `Rename the program “${tab}”`,
+                text: 'Renames its tab in the team sheet. Class decisions, Cohorts, everyone’s follow-up choices and the KYP topic updates follow the new name.',
+                label: 'Program name', value: tab,
+            });
+            if (r) await ctx.ops.rename({ kind: 'program', tab, old: tab, name: r.name });
+        },
+        'rename-section': async (el) => {
+            const { tab, section } = el.dataset;
+            const r = await renameDialog({
+                title: `Rename the section “${section}”`,
+                text: `In ${tab}. Every topic in it keeps its Sender and CC; Class decisions and Cohorts that name it follow.`,
+                label: 'Section name', value: section,
+            });
+            if (r) await ctx.ops.rename({ kind: 'section', tab, old: section, name: r.name });
+        },
         'review-update': () => openUpdateDialog(ctx),
         'dismiss-update': () => ctx.ops.dismissTopicUpdate(),
         take: async (el) => {

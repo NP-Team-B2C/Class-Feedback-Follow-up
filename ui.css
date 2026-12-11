@@ -462,6 +462,11 @@ textarea.input.pd-names { min-height: 96px; }
 .alias-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .alias-token { padding-left: 10px; padding-right: 3px; }
 .ed-place { padding-top: 18px; border-top: 1px solid var(--sep); }
+.rename-btn { opacity: .55; transition: opacity .15s; vertical-align: middle; }
+.rename-btn:hover, .rename-btn:focus-visible { opacity: 1; }
+.drawer-title .rename-btn { margin-left: 8px; font: 500 12.5px/1 var(--font); letter-spacing: 0; }
+.rn-keep { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.rn-keep input { margin-top: 2px; accent-color: var(--accent); }
 
 /* ---------- Decisions ---------- */
 .decision + .decision { margin-top: 14px; }

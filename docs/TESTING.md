@@ -82,7 +82,11 @@ Test 1 drafts to yourself first, by changing To).
    one and click **Move topic**. The topic leaves the old tab and appears in the new one with its
    Sender, CC and Also matches. **Send back to New topics** puts it back in the list; the **×**
    on an Also matches name puts only that name back.
-7. Ask a colleague to open their extension: they see the same New topics list, without what you placed.
+7. Renaming: the ✎ next to a section's name (e.g. SprintUp's first section) renames every row of
+   it; the ✎ next to a program's name renames its tab; **Rename** in a topic's panel renames the
+   topic and, with the box ticked, puts the old name in Also matches. Each shows in the Change log,
+   and Class decisions and Cohorts rows that named it show the new name.
+8. Ask a colleague to open their extension: they see the same New topics list, without what you placed.
 
 ## Want more data to test with?
 

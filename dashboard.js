@@ -11,6 +11,7 @@ import { checkRange, MAX_RUN_DAYS } from './lib/run.js';
 import { myRoles, diffRoles, absorbOwnChange } from './lib/roles.js';
 import { nextSlot, lastSlot, slotsOf, cleanSlots, isDefaultSlots } from './lib/schedule.js';
 import { pendingUpdates, appliedAlready } from './lib/topic-sync.js';
+import { seedForSheet, choiceNow, tabChoiceNow } from './lib/renames.js';
 import { placesOf, entriesAt, needsNewDecision } from './lib/routing.js';
 import { html, mount, icon, avatar, nameOf, toast, confirmDialog, busy, whenLong, openLayer, segmented, plural } from './ui/kit.js';
 import { NEW_TAB, hasLow } from './ui/page-new-topics.js';
@@ -74,7 +75,7 @@ function derive() {
     const empty = { roles: {}, diffs: [], pending: [], pendingForMe: [], team: me ? [me] : [], senderOf: () => '', candidates: () => [], updates: noUpdates, updatesDismissed: false, unplaced: [], notEmailed: [] };
     if (!m || !me) return empty;
     // Once a topic list is applied, later edits in the sheet are the team's: only a newer list is offered
-    const updates = state.seed && !appliedAlready(m.settings.topic_list_version, state.seed.version) ? pendingUpdates(state.seed, m.tabs) : noUpdates;
+    const updates = state.seed && !appliedAlready(m.settings.topic_list_version, state.seed.version) ? pendingUpdates(seedForSheet(state.seed, m.renames, m.programTabs), m.tabs) : noUpdates;
     const updatesDismissed = !!state.seed && state.seedDismissed === `${state.sheetId}|${state.seed.version}`;
     const roles = myRoles(m.tabs, me);
     const snapOk = state.snapshot && state.snapshot.email === me && state.snapshot.sheetId === state.sheetId;
@@ -127,7 +128,31 @@ async function reload() {
             state.snapshot = snap(myRoles(state.model.tabs, state.me.email));
             await save({ snapshot: state.snapshot });
         }
+        await followRenames();
     }
+}
+
+/**
+ * Programs and topics renamed (by anyone): this person's follow-up choices, Overview filter and open
+ * program follow the new names, so nothing they picked quietly stops matching.
+ */
+async function followRenames() {
+    const m = state.model;
+    if (!m.renames || !m.renames.length) return;
+    const f = state.personal.followUps;
+    if (f && Array.isArray(f.topics)) {
+        const topics = [...new Set(f.topics.map((c) => choiceNow(c, m.renames, m.tabs)))];
+        if (topics.join('\n') !== f.topics.join('\n')) {
+            state.personal = { ...state.personal, followUps: { ...f, topics } };
+            await save({ personal: state.personal });
+        }
+    }
+    const topic = tabChoiceNow(state.overviewFilter.topic, m.renames, m.programTabs);
+    if (topic !== state.overviewFilter.topic) {
+        state.overviewFilter = { ...state.overviewFilter, topic };
+        await save({ overviewFilter: state.overviewFilter });
+    }
+    if (state.topics.tab && !m.programTabs.includes(state.topics.tab)) state.topics.tab = tabChoiceNow(state.topics.tab, m.renames, m.programTabs);
 }
 
 async function refreshStatus() {
@@ -556,12 +581,34 @@ ctx.ops.placeTopics = async (p, done = () => {}) => {
     toast(message);
 };
 
+/**
+ * Rename a program, section or topic, for everyone. r: {kind: 'program'|'section'|'topic', tab, old, name,
+ * keepOld? and source? for a topic}. Names remembered elsewhere follow on the next load (followRenames).
+ */
+ctx.ops.rename = async (r) => {
+    const me = state.me.email;
+    const before = myRoles(state.model.tabs, me);
+    if (r.kind === 'program') await state.store.renameProgram(r.old, r.name);
+    else if (r.kind === 'section') await state.store.renameSection(r.tab, r.old, r.name);
+    else await state.store.renameTopic(r.source, r.name, r.keepOld !== false);
+    if (r.kind === 'program' && state.topics.tab === r.old) state.topics.tab = r.name;
+    await reload();
+    if (state.model) {
+        state.snapshot = snap(absorbOwnChange(state.snapshot && state.snapshot.roles, before, myRoles(state.model.tabs, me)));
+        await save({ snapshot: state.snapshot });
+    }
+    render();
+    toast(r.kind === 'program' ? `Renamed the program “${r.old}” to “${r.name}”`
+        : r.kind === 'section' ? `Renamed the section “${r.old}” to “${r.name}” in ${r.tab}`
+            : `Renamed “${r.old}” to “${r.name}”${r.keepOld !== false ? '. Ratings under the old name still arrive' : ''}`);
+};
+
 /** Apply the bundled topic list to the team sheet. Returns true when it worked. */
 ctx.ops.updateTopics = async () => {
     const me = state.me.email;
     try {
         const before = myRoles(state.model.tabs, me);
-        const done = await state.store.updateTopics(state.seed);
+        const done = await state.store.updateTopics(seedForSheet(state.seed, state.model.renames, state.model.programTabs));
         await reload();
         if (state.model) {
             state.snapshot = snap(absorbOwnChange(state.snapshot && state.snapshot.roles, before, myRoles(state.model.tabs, me)));
