@@ -73,6 +73,10 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
     offered **Run now** when they're the Sender.
   - Programs, sections and topics can also be added ahead of time: **+ New program**, and in a
     program **+ New section** and **+ Add topic**.
+  - **Placed in the wrong program?** Click the topic (any topic) and, under *In the wrong place?*:
+    **Move to another program or section** (its Sender, CC, notes and Also matches go with it),
+    or **Send back to New topics** (it and its other names are new again, for anyone to place).
+    The **×** on an Also matches name there takes a wrongly linked name out; it goes back to New topics.
   - A class with no topic in Uplevel goes by its class name instead.
 - **Each learner gets one email per class.** Every draft or sent email is recorded in the
   sheet's **Drafted** tab, as Uplevel student IDs only, and claimed there first. So two people never

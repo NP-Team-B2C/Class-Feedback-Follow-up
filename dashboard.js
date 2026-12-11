@@ -485,6 +485,8 @@ ctx.ops.saveCells = async (changes, message = 'Saved') => {
  *   'new'   {program: {name, section, sender, cc, topics, cohortText}}
  *   'alias' {target: {tab, row, topic, section}}      another Uplevel name of a topic (Also matches)
  *   'none'  {reason}                                  No emails;  'undo': back to New topics
+ *   'move'  {source, tab, section, sectionDefaults?, sender, cc}   a topic to another program or section
+ *   'remove' {source}  out of its program, back to New topics;  'unalias' {source, name}  out of Also matches
  * p.names: the topic names; p.lowNames: those that had low ratings. `done` runs once the sheet is
  * written (the drawer closes), before the offer to draft now.
  */
@@ -513,6 +515,15 @@ ctx.ops.placeTopics = async (p, done = () => {}) => {
     } else if (p.mode === 'undo') {
         await store.setUnplacedStatus(names, '');
         message = `“${names[0]}” is back in New topics`;
+    } else if (p.mode === 'move') {
+        await store.moveTopic(p.source, { tab: p.tab, section: p.section, sender: p.sender, cc: p.cc, sectionDefaults: p.sectionDefaults || null });
+        message = `Moved “${p.source.topic}” to ${p.tab} › ${p.section}`;
+    } else if (p.mode === 'remove') {
+        await store.sendBack(p.source);
+        message = `“${p.source.topic}” is back in New topics`;
+    } else if (p.mode === 'unalias') {
+        await store.removeAlsoMatches(p.source, p.name);
+        message = `“${p.name}” no longer goes to ${p.source.topic}. It's in New topics`;
     }
     if (['add', 'new', 'alias'].includes(p.mode) && n) await store.setUnplacedStatus(names, UNPLACED_STATUS.placed);
     for (const k of names) state.newTopics.selected.delete(normKey(k));

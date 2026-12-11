@@ -459,6 +459,9 @@ textarea.input.pd-names { min-height: 96px; }
 .pd-pick-name { font-weight: 550; }
 .pd-pick-sub { font-size: 12px; color: var(--text-2); display: flex; align-items: center; gap: 6px; }
 .pd-err { margin-right: auto; align-self: center; }
+.alias-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.alias-token { padding-left: 10px; padding-right: 3px; }
+.ed-place { padding-top: 18px; border-top: 1px solid var(--sep); }
 
 /* ---------- Decisions ---------- */
 .decision + .decision { margin-top: 14px; }

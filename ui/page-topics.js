@@ -1,9 +1,9 @@
 import { ALL_TOPICS } from '../lib/config.js';
 import { normKey, isEmail, splitEmails } from '../lib/text.js';
 import { OLDER, addedKinds, kypDate } from '../lib/topic-sync.js';
-import { html, mount, icon, avatar, person, people, nobody, segmented, openLayer, confirmDialog, nameOf, plural, tabHue } from './kit.js';
+import { html, mount, icon, avatar, person, people, nobody, segmented, openLayer, confirmDialog, toast, nameOf, plural, tabHue } from './kit.js';
 import { needsSetup } from './page-overview.js';
-import { NEW_TAB, newTopicsView, newTopicsBanner, hasLow, actions as newTopicActions } from './page-new-topics.js';
+import { NEW_TAB, newTopicsView, newTopicsBanner, hasLow, openPlaceDrawer, actions as newTopicActions } from './page-new-topics.js';
 
 // ---------- Tab groups ----------
 
@@ -39,6 +39,8 @@ function target(ctx, tab, row) {
     return { tab, row: r, section: e.section, topic: e.topic, isSection: false, aliases: e.aliases || [], ownSender: e.ownSender, ownCc: e.ownCc, sender: e.sender, cc: e.cc, def: t.defaults.get(e.section) || null };
 }
 const cell = (t, field, value) => ({ tab: t.tab, row: t.row, section: t.section, topic: t.topic, field, value });
+/** Where a topic row is, for moving it or taking it out */
+const src = (t) => ({ tab: t.tab, row: t.row, section: t.section, topic: t.topic });
 const label = (t) => (t.isSection ? `all topics in ${t.section}` : t.topic);
 
 // ---------- Rendering ----------
@@ -246,7 +248,7 @@ function openEditor(ctx, t) {
         <div class="drawer-head">
             <div class="eyebrow">${t.tab} · ${t.section}</div>
             <h2 class="drawer-title">${t.isSection ? `All topics in ${t.section}` : t.topic}</h2>
-            ${!t.isSection && t.aliases.length ? html`<p class="hint" style="margin:6px 0 0">Also gets ratings for classes named ${t.aliases.map((a) => `“${a}”`).join(", ")}. Change these in the sheet’s Also matches column.</p>` : ""}
+            ${!t.isSection && t.aliases.length ? html`<div class="alias-list"><span class="hint">Also gets ratings for:</span>${t.aliases.map((a) => html`<span class="token fixed alias-token">${a}<button type="button" data-x="unalias" data-name="${a}" aria-label="Remove ${a}" title="Not this topic: send “${a}” back to New topics">${icon('x', 'xs')}</button></span>`)}</div>` : ''}
             ${t.isSection ? html`<p class="hint" style="margin:6px 0 0">Applies to every topic in this section. A topic's own Sender replaces it; a topic's own CC is added to it.</p>` : ''}
             <button class="btn icon-only quiet drawer-close" data-x="close" aria-label="Close">${icon('x')}</button>
         </div>
@@ -272,6 +274,13 @@ function openEditor(ctx, t) {
                 <span class="label" id="ed-suggest-label" style="font-size:12.5px;color:var(--text-2)">Suggestions for CC</span>
                 <div class="suggest" id="ed-suggest"></div>
             </div>
+            ${!t.isSection ? html`<div class="field ed-place">
+                <div class="label-row"><span class="label">In the wrong place?</span></div>
+                <div class="row-flex">
+                    <button class="btn sm" data-x="move">${icon('layers', 'xs')} Move to another program or section</button>
+                    <button class="btn sm quiet" data-x="send-back" title="Take it out of ${t.tab}; it shows in New topics for everyone">Send back to New topics</button>
+                </div>
+            </div>` : ''}
         </div>
         <div class="drawer-foot">
             <button class="btn" data-x="close">Cancel</button>
@@ -341,6 +350,29 @@ function openEditor(ctx, t) {
             if (focus === 'sender') { senderInput.value = email; err('#ed-sender-err', ''); focus = 'cc'; }
             else { if (!cc.includes(email)) cc.push(email); renderTokens(); ccInput().focus(); }
             renderSuggest();
+        } else if (x === 'move') {
+            close();
+            openPlaceDrawer(ctx, { mode: 'move', move: t });
+        } else if (x === 'send-back') {
+            const others = t.aliases.length ? ` Its other names (${t.aliases.map((a) => `“${a}”`).join(', ')}) go back with it.` : '';
+            const ok = await confirmDialog({
+                title: `Send “${t.topic}” back to New topics?`,
+                message: `It leaves ${t.tab} › ${t.section}, so its low ratings reach nobody until someone places it again (or marks it No emails).${others}`,
+                confirm: 'Send back',
+            });
+            if (!ok) return;
+            close();
+            await ctx.ops.placeTopics({ mode: 'remove', names: [t.topic, ...t.aliases], source: src(t) }).catch((ex) => toast(String(ex.message || ex), 'bad'));
+        } else if (x === 'unalias') {
+            const name = b.dataset.name;
+            const ok = await confirmDialog({
+                title: `“${name}” isn't ${t.topic}?`,
+                message: `Ratings under “${name}” stop going to ${t.topic}. It goes back to New topics, where anyone can place it.`,
+                confirm: 'Remove the name',
+            });
+            if (!ok) return;
+            close();
+            await ctx.ops.placeTopics({ mode: 'unalias', names: [name], name, source: src(t) }).catch((ex) => toast(String(ex.message || ex), 'bad'));
         } else if (x === 'save') {
             const sender = senderInput.value.trim().toLowerCase();
             if (sender && !isEmail(sender)) { err('#ed-sender-err', `“${sender}” isn't an email address`); senderInput.focus(); return; }

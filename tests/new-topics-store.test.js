@@ -137,6 +137,72 @@ test('setUnplacedStatus: No emails with a reason, Placed, and undo', async () =>
     assert.equal(log(api).length, 2, 'Placed is logged with the program change, not here');
 });
 
+// ---------- Fixing a placement: move, send back, take out an Also matches name ----------
+
+function withSprintUp() {
+    const s = sheet();
+    s['IP Domain - PM'].push(['Core', 'Data Structures and Algorithms', 'uday@ik.com', 'k1@ik.com, k2@ik.com', 'Placed by mistake', 'DSA SprintUp']);
+    s.SprintUp = [H, ['Pro-code', ALL_TOPICS, 'uday@ik.com', 'k1@ik.com', ''], ['Pro-code', 'Claude Code', '', '', '']];
+    s[TAB.unplaced].push(['Data Structures and Algorithms', '2026-12-07', 'DSA Slides', 'SprintUp (12)', 'Had low ratings when first seen', '', 'Placed', 'me@ik.com', '2026-12-11']);
+    const api = new FakeSheetsApi(s);
+    return { api, store: new SheetStore(api, 'sheet1', ME) };
+}
+const DSA_SRC = { tab: 'IP Domain - PM', row: 6, topic: 'Data Structures and Algorithms', section: 'Core' };
+
+test('moveTopic: to another program, with its own Sender, CC, notes and Also matches', async () => {
+    const { api, store } = withSprintUp();
+    await store.moveTopic(DSA_SRC, { tab: 'SprintUp', section: 'Pro-code', sender: 'uday@ik.com', cc: ['k1@ik.com', 'k2@ik.com'] }, NOW);
+    assert.deepEqual(api.tab('IP Domain - PM').map((r) => r[1] || ''), ['Topic', ALL_TOPICS, 'Product Sense', ALL_TOPICS, 'Old PM topic', ''], 'gone from PM (the last row blanked)');
+    assert.deepEqual(api.tab('SprintUp')[3], ['Pro-code', 'Data Structures and Algorithms', 'uday@ik.com', 'k1@ik.com, k2@ik.com', 'Placed by mistake', 'DSA SprintUp']);
+    assert.deepEqual(log(api), [[ME, 'IP Domain - PM', 'Data Structures and Algorithms: moved', 'SprintUp › Pro-code']]);
+    const m = await store.load();
+    assert.deepEqual(m.index.get('data structures and algorithms').map((e) => e.tab), ['SprintUp']);
+    assert.deepEqual(m.index.get('dsa sprintup').map((e) => e.tab), ['SprintUp']);
+});
+
+test('moveTopic: within a tab, to a new section; Sender and CC as given', async () => {
+    const { api, store } = withSprintUp();
+    await store.moveTopic(DSA_SRC, { tab: 'IP Domain - PM', section: 'SprintUp', sender: '', cc: [], sectionDefaults: { sender: 'su@ik.com', cc: [] } }, NOW);
+    const tab = api.tab('IP Domain - PM');
+    assert.deepEqual(tab.map((r) => `${r[0]}|${r[1]}`), ['Section|Topic', `Core|${ALL_TOPICS}`, 'Core|Product Sense', `SprintUp|${ALL_TOPICS}`, 'SprintUp|Data Structures and Algorithms', `Older curriculum|${ALL_TOPICS}`, 'Older curriculum|Old PM topic']);
+    assert.deepEqual(tab[4].slice(2, 4), ['', '']);
+});
+
+test('moveTopic: refuses its own section, a name the target has, and a row that moved', async () => {
+    const { store } = withSprintUp();
+    await assert.rejects(store.moveTopic(DSA_SRC, { tab: 'IP Domain - PM', section: 'core' }, NOW), /already in Core/);
+    await assert.rejects(store.moveTopic({ ...DSA_SRC, row: 5 }, { tab: 'SprintUp', section: 'Pro-code' }, NOW), /sheet changed/);
+    const { api: api2, store: store2 } = withSprintUp();
+    api2.tab('SprintUp').push(['Pro-code', 'data structures and algorithms', '', '', '']);
+    await assert.rejects(store2.moveTopic(DSA_SRC, { tab: 'SprintUp', section: 'Pro-code' }, NOW), /already in Pro-code/);
+    assert.equal(api2.tab('IP Domain - PM')[5][1], 'Data Structures and Algorithms', 'nothing removed when the move fails');
+});
+
+test('sendBack: the topic leaves its program and is new again, with its other names', async () => {
+    const { api, store } = withSprintUp();
+    await store.load();
+    await store.sendBack(DSA_SRC, NOW);
+    assert.ok(!api.tab('IP Domain - PM').some((r) => r[1] === 'Data Structures and Algorithms'));
+    const un = api.tab(TAB.unplaced);
+    assert.deepEqual(un[4].slice(6, 9), ['', '', ''], 'its row is new again (First seen and dates kept)');
+    assert.equal(un[4][1], '2026-12-07');
+    assert.deepEqual(un[5].slice(0, 6), ['DSA SprintUp', '2026-12-11', '', '', 'Was another name of Data Structures and Algorithms (IP Domain - PM)', '']);
+    assert.deepEqual(log(api), [[ME, 'IP Domain - PM', 'Core: Data Structures and Algorithms', 'Sent back to New topics']]);
+    const m = await store.load();
+    assert.deepEqual(m.unplaced.list.map((u) => u.topic).slice(-2), ['Data Structures and Algorithms', 'DSA SprintUp']);
+});
+
+test('removeAlsoMatches: the name stops matching the topic and is new again', async () => {
+    const { api, store } = withSprintUp();
+    await store.load();
+    await store.removeAlsoMatches({ tab: 'IP Domain - PM', row: 3, topic: 'Product Sense', section: 'Core' }, 'product sense', NOW);
+    assert.equal(api.tab('IP Domain - PM')[2][5], '', 'only name removed');
+    const un = api.tab(TAB.unplaced);
+    assert.deepEqual(un[un.length - 1].slice(0, 5), ['Product sense', '2026-12-11', '', '', 'Was another name of Product Sense (IP Domain - PM)']);
+    assert.deepEqual(log(api), [[ME, 'IP Domain - PM', 'Row 3, Product Sense: Also matches', '']]);
+    await assert.rejects(store.removeAlsoMatches({ tab: 'IP Domain - PM', row: 3, topic: 'Product Sense', section: 'Core' }, 'Nope', NOW), /isn't an Also matches name/);
+});
+
 test('setUnplacedDates and addUnplaced write Low ratings on', async () => {
     const { api, store } = setup();
     await store.load();

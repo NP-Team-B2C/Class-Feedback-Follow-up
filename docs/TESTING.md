@@ -78,7 +78,11 @@ Test 1 drafts to yourself first, by changing To).
 4. For a topic we don't email about: **No emails** with a reason. It moves to **Not emailed**
    under the list; **Undo** brings it back.
 5. In any program: **+ New section** and **+ Add topic** add topics ahead of time.
-6. Ask a colleague to open their extension: they see the same New topics list, without what you placed.
+6. Fixing a placement: click a topic, then **Move to another program or section**, pick the right
+   one and click **Move topic**. The topic leaves the old tab and appears in the new one with its
+   Sender, CC and Also matches. **Send back to New topics** puts it back in the list; the **×**
+   on an Also matches name puts only that name back.
+7. Ask a colleague to open their extension: they see the same New topics list, without what you placed.
 
 ## Want more data to test with?
 

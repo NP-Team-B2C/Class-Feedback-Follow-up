@@ -119,18 +119,21 @@ const typedNames = (text) => [...new Map(String(text || '').split(/[\n;]+/).map(
 /**
  * opts: {topics: [new topic rows] | [], mode: 'add'|'new'|'alias'|'none', tab, section (':new' for a new one),
  *        target: {tab, row} for alias}. With no topics, names are typed in (adding ahead of time).
+ *        {mode: 'move', move: a topic from the Topics editor}: to another program or section.
  */
 export function openPlaceDrawer(ctx, opts = {}) {
     const m = ctx.state.model;
     const me = ctx.me();
     const picked = opts.topics || [];
-    const typed = !picked.length;
+    const moving = opts.move || null;
+    const typed = !picked.length && !moving;
     const one = picked.length === 1 ? picked[0] : null;
     const st = {
         mode: opts.mode || 'add',
-        tab: opts.tab || programFromCohorts(m, picked) || (one && lookAlike(ctx, one) ? lookAlike(ctx, one).tab : '') || m.programTabs[0] || '',
-        section: opts.section || '',
-        newSection: '', secSender: '', secCc: '', sender: '', cc: '', names: '',
+        tab: (moving && moving.tab) || opts.tab || programFromCohorts(m, picked) || (one && lookAlike(ctx, one) ? lookAlike(ctx, one).tab : '') || m.programTabs[0] || '',
+        section: (moving && moving.section) || opts.section || '',
+        newSection: '', secSender: '', secCc: '', names: '',
+        sender: moving ? moving.ownSender : '', cc: moving ? moving.ownCc.join(', ') : '',
         program: '', programSection: '', cohort: cohortHint(picked.map((u) => u.cohorts)),
         query: '', target: null, reason: '',
     };
@@ -145,14 +148,14 @@ export function openPlaceDrawer(ctx, opts = {}) {
     };
     fixSection();
 
-    const names = () => (typed ? typedNames(st.names) : picked.map((u) => u.topic));
-    const title = typed
+    const names = () => (moving ? [moving.topic] : typed ? typedNames(st.names) : picked.map((u) => u.topic));
+    const title = moving ? `Move “${moving.topic}”` : typed
         ? (st.mode === 'new' ? 'New program' : st.section === ':new' ? `New section in ${st.tab}` : `Add topics to ${st.tab}`)
         : one ? one.topic : `Place ${plural(picked.length, 'topic')}`;
 
     const { box, close } = openLayer(html`
         <div class="drawer-head">
-            <div class="eyebrow">${typed ? 'Topics' : 'New topic'}</div>
+            <div class="eyebrow">${moving ? `Now in ${moving.tab} › ${moving.section}` : typed ? 'Topics' : 'New topic'}</div>
             <h2 class="drawer-title">${title}</h2>
             ${one ? html`<p class="hint" style="margin:6px 0 0">${[one.exampleClass, one.cohorts].filter(Boolean).join(' · ')}</p>` : ''}
             ${picked.length > 1 ? html`<div class="chips" style="margin-top:8px">${picked.map((u) => html`<span class="pill">${u.topic}</span>`)}</div>` : ''}
@@ -183,7 +186,7 @@ export function openPlaceDrawer(ctx, opts = {}) {
     </div>`;
 
     function modeButtons() {
-        if (typed) return '';
+        if (typed || moving) return '';
         const modes = [
             ['add', 'plus', 'Add to a program'],
             ['new', 'layers', 'New program'],
@@ -267,6 +270,7 @@ export function openPlaceDrawer(ctx, opts = {}) {
 
     function saveLabel() {
         const n = names().length;
+        if (moving) return 'Move topic';
         if (st.mode === 'new') return 'Create program';
         if (st.mode === 'alias') return 'Link to this topic';
         if (st.mode === 'none') return 'Mark No emails';
@@ -314,16 +318,21 @@ export function openPlaceDrawer(ctx, opts = {}) {
             return { ...base, program: { name: norm(st.program), section: norm(st.programSection) || 'General', sender: p.sender, cc: p.cc, topics: list.map((topic) => ({ topic })), cohortText: norm(st.cohort) } };
         }
         if (!st.tab) throw new Error('Pick a program.');
+        if (moving && st.section !== ':new' && st.tab === moving.tab && normKey(st.section) === normKey(moving.section)) {
+            throw new Error(`It's already in ${moving.tab} › ${moving.section}. Pick another program or section.`);
+        }
+        // A move keeps its own Sender and CC into a new section; in an existing one, as edited here
+        const from = moving ? { source: { tab: moving.tab, row: moving.row, topic: moving.topic, section: moving.section }, sender: moving.ownSender, cc: moving.ownCc } : {};
         if (st.section === ':new') {
             const name = norm(st.newSection);
             if (!name) throw new Error('Type a name for the new section.');
             if (sectionsOf(m, st.tab).some((s) => normKey(s) === normKey(name))) throw new Error(`${st.tab} already has a section called “${name}”. Pick it from the list.`);
             const p = checkPeople('secSender', 'secCc');
-            return { ...base, tab: st.tab, section: name, sectionDefaults: { sender: p.sender, cc: p.cc }, topics: list.map((topic) => ({ topic })) };
+            return { ...base, ...from, tab: st.tab, section: name, sectionDefaults: { sender: p.sender, cc: p.cc }, topics: list.map((topic) => ({ topic })) };
         }
         if (!list.length) throw new Error('Type at least one topic name.');
         const p = checkPeople('sender', 'cc');
-        return { ...base, tab: st.tab, section: st.section, sectionDefaults: null, topics: list.map((topic) => ({ topic, sender: p.sender, cc: p.cc })) };
+        return { ...base, ...from, tab: st.tab, section: st.section, sectionDefaults: null, sender: p.sender, cc: p.cc, topics: list.map((topic) => ({ topic, sender: p.sender, cc: p.cc })) };
     }
 
     box.addEventListener('click', async (e) => {
