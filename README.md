@@ -52,11 +52,27 @@ It runs in your normal Chrome, using **your own** Metabase, Uplevel and Google l
     programs that both teach the topic) does the session wait on the **Decisions**
     page. Anyone can pick; the pick covers that session (class + date) only. A pick is a
     program tab, or "Tab › Section" such as "India - Transformative GenAI › Low-code".
-- **Topics in no tab.** Every topic rated in a run is checked, low ratings or not. One that
+- **New topics (in no tab).** Every topic rated in a run is checked, low ratings or not. One that
   isn't in any tab (by its name or an Also matches name) is added once to the **Unplaced
-  topics** tab and shown on Overview and in Settings, so the team can place it.
-  - Low ratings on such a topic email nobody. Each run lists them in Activity, and the
-    Overview card names them.
+  topics** tab, with the class dates of its low ratings (**Low ratings on**). Everyone sees it
+  under **Topics → New topics** (with a count in the sidebar, on Overview and in the toolbar
+  popup) until someone deals with it:
+  - **Add to a program**: an existing tab and section, or a new section, with its Sender and CC.
+  - **New program**: a new tab with its first section, Sender and CC, and a **Cohorts** row
+    (the text its cohort names contain, filled in from the cohorts seen, e.g. "SprintUp").
+  - **Same as a topic**: a new Uplevel name of a topic we have. It goes into that topic's Also
+    matches. A **Looks like …** hint suggests one when the names share words.
+  - **No emails**: a topic we don't send feedback emails about (orientations, events). It moves to
+    **Not emailed**, where anyone can undo it.
+  - Several can be ticked and placed together. **Unplaced topics** records what was done
+    (Status *Placed* or *No emails*, By, On), and every change goes to the Change log.
+  - Until then, low ratings on it email nobody; each run lists them in Activity.
+  - **Once placed, its waiting low ratings are drafted**: the Sender's next run also reads the
+    earlier days in Low ratings on (classes up to 30 days old; for rows from before dates were
+    recorded, from First seen minus the lookback to when it was placed), for that topic only. The person placing it is
+    offered **Run now** when they're the Sender.
+  - Programs, sections and topics can also be added ahead of time: **+ New program**, and in a
+    program **+ New section** and **+ Add topic**.
   - A class with no topic in Uplevel goes by its class name instead.
 - **Each learner gets one email per class.** Every draft or sent email is recorded in the
   sheet's **Drafted** tab, as Uplevel student IDs only, and claimed there first. So two people never
@@ -95,6 +111,7 @@ same people, with "Re:" and the first email's subject.
 | What | Where |
 |---|---|
 | Your topics, Senders, CC lists | Class Feedback Follow-up → Topics, or directly in the sheet. Both are logged in the Change log tab |
+| New programs, sections and topics; new Uplevel names of a topic; topics with no emails | Class Feedback Follow-up → Topics (New topics, + New program, + New section, + Add topic) |
 | Team email template, limits, lookback days, ratings question | The sheet's **Settings** tab (`subject`, `body`, `overall_below`, `any_question_at_or_below`, `lookback_days`, `metabase_question`) |
 | Team follow-up texts | The sheet's **Settings** tab (`followup_1_body`, `followup_2_body`, `followup_3_body`) |
 | Your own version of the email or a follow-up, your sign-off name | Class Feedback Follow-up → Email |
@@ -141,6 +158,7 @@ node tools/make-key.js    # only if the extension ID ever has to change (then re
   - `run.js` is the whole run, with its dependencies injected.
   - `sheet.js` reads and writes the team sheet.
   - `routing.js`, `claims.js`, `ratings.js` and `schedule.js` are pure functions.
+  - `new-topics.js`: new topics (rows to insert into a tab, cohort text, catch-up days, similar names), pure.
   - `google.js` handles sign-in, Sheets and Gmail.
   - `sites.js` calls Metabase and Uplevel with the browser's logins.
 - `background.js`: schedule and runs. `dashboard.*` is the app shell and controller, `ui/page-*.js` are its pages, `ui/kit.js` is the small UI kit (templating, icons, dialogs, toasts), `ui.css` the design system (light and dark). `popup.*` is the toolbar popup.

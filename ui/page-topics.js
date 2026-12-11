@@ -3,6 +3,7 @@ import { normKey, isEmail, splitEmails } from '../lib/text.js';
 import { OLDER, addedKinds, kypDate } from '../lib/topic-sync.js';
 import { html, mount, icon, avatar, person, people, nobody, segmented, openLayer, confirmDialog, nameOf, plural, tabHue } from './kit.js';
 import { needsSetup } from './page-overview.js';
+import { NEW_TAB, newTopicsView, newTopicsBanner, hasLow, actions as newTopicActions } from './page-new-topics.js';
 
 // ---------- Tab groups ----------
 
@@ -76,9 +77,10 @@ function sectionCard(t, section, entries, total, me) {
                     ${d.cc.length ? html`<span>CC</span>${people(d.cc, { me }, 2)}` : ''}
                 </div>
                 <button class="btn sm" data-action="edit" data-tab="${t.name}" data-row="${d.row}">${icon('pencil', 'xs')} Edit section</button>` : ''}
+            ${normKey(section) !== normKey(OLDER) ? html`<button class="btn sm quiet" data-action="add-topic" data-tab="${t.name}" data-section="${section}" title="Add topics to this section">${icon('plus', 'xs')} Add topic</button>` : ''}
         </div>
         ${normKey(section) === normKey(OLDER) ? html`<div class="section-note">Topics from earlier KYPs, kept while older cohorts still have these classes. Low ratings on them still reach the Sender shown.</div>` : ''}
-        ${entries.length ? html`${colHead}${entries.map((e) => topicRow(e, me, false))}` : html`<div class="row small muted">${total ? 'No topics match this filter.' : 'No topics in this section yet. Add them in the sheet.'}</div>`}
+        ${entries.length ? html`${colHead}${entries.map((e) => topicRow(e, me, false))}` : html`<div class="row small muted">${total ? 'No topics match this filter.' : 'No topics in this section yet.'}</div>`}
     </section>`;
 }
 
@@ -153,7 +155,10 @@ function tabView(ctx, t) {
                 <h2 class="${tabHue(t.name)}"><span class="tab-dot"></span>${t.name}</h2>
                 <div class="small muted" style="margin-top:3px">${plural(t.entries.length, 'topic')} · ${open ? html`<span class="text-warn">${open} without a Sender</span>` : 'all have a Sender'}${mine ? ` · you're on ${mine}` : ''}</div>
             </div>
-            ${segmented('topic-filter', [{ value: 'all', label: 'All' }, { value: 'mine', label: 'Mine' }, { value: 'open', label: 'No Sender' }], f)}
+            <div class="row-flex">
+                <button class="btn sm" data-action="new-section" data-tab="${t.name}">${icon('plus', 'xs')} New section</button>
+                ${segmented('topic-filter', [{ value: 'all', label: 'All' }, { value: 'mine', label: 'Mine' }, { value: 'open', label: 'No Sender' }], f)}
+            </div>
         </div>
         ${cards.length ? cards : html`<div class="card"><div class="empty"><div class="empty-glyph">${icon('check')}</div><h3>Nothing here</h3><p>${emptyText}</p></div></div>`}`;
 }
@@ -184,10 +189,12 @@ export function render(ctx) {
     const m = s.model;
     const me = ctx.me();
     const ts = s.topics;
-    if (!ts.tab || !m.programTabs.includes(ts.tab)) {
+    if (ts.tab !== NEW_TAB && (!ts.tab || !m.programTabs.includes(ts.tab))) {
         const withMine = m.tabs.find((t) => t.entries.some((e) => isMine(e, me)));
         ts.tab = (withMine || m.tabs[0] || {}).name || '';
     }
+    const fresh = ctx.d.unplaced;
+    const freshLow = fresh.some(hasLow);
     const q = ts.query.trim().toLowerCase();
     const groups = groupTabs(m.programTabs);
     const stats = (name) => {
@@ -204,8 +211,13 @@ export function render(ctx) {
             <div class="search">${icon('search', 'sm')}<input class="input" id="topic-search" type="search" placeholder="Search all topics" value="${ts.query}" data-input="topic-search" autocomplete="off"></div>
         </header>
         ${updateBanner(ctx)}
+        ${q || ts.tab !== NEW_TAB ? newTopicsBanner(ctx) : ''}
         <div class="topics-layout">
             <nav class="card tablist" aria-label="Program tabs">
+                <button class="tab-item nt-item ${!q && ts.tab === NEW_TAB ? 'on' : ''}" data-action="pick-tab" data-tab="${NEW_TAB}" title="Topics no program lists yet">
+                    <span class="nt-glyph">${icon('layers', 'xs')}</span><span class="name">New topics</span>
+                    ${fresh.length ? html`<span class="badge ${freshLow ? 'alert' : ''}" title="${freshLow ? 'Some had low ratings nobody was emailed about' : 'Waiting for a program'}">${fresh.length}</span>` : ''}
+                </button>
                 ${groups.map((g) => html`<div class="tablist-group">${g.name}</div>${g.items.map((it) => {
                     const st = stats(it.name);
                     return html`<button class="tab-item ${tabHue(it.name)} ${!q && it.name === ts.tab ? 'on' : ''}" data-action="pick-tab" data-tab="${it.name}" title="${it.name}">
@@ -213,8 +225,9 @@ export function render(ctx) {
                         ${st.mine ? html`<span class="badge" title="Topics you're on">${st.mine}</span>` : st.open ? html`<span class="open-dot" title="${st.open} without a Sender"></span>` : ''}
                     </button>`;
                 })}`)}
+                <button class="btn sm quiet tablist-add" data-action="new-program">${icon('plus', 'xs')} New program</button>
             </nav>
-            <div>${q ? searchView(ctx, q) : t ? tabView(ctx, t) : ''}</div>
+            <div>${q ? searchView(ctx, q) : ts.tab === NEW_TAB ? newTopicsView(ctx) : t ? tabView(ctx, t) : ''}</div>
         </div>
     </div>`;
 }
@@ -375,6 +388,7 @@ function openEditor(ctx, t) {
 
 export function actions(ctx) {
     return {
+        ...newTopicActions(ctx),
         'pick-tab': (el) => {
             ctx.state.topics.tab = el.dataset.tab;
             ctx.state.topics.query = '';

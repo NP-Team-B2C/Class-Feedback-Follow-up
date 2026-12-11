@@ -309,6 +309,73 @@ test('a class with no topic in Uplevel is flagged once by its class name, and ro
     assert.equal(drafted(api)[0][4], cls);
 });
 
+// ---------- New topics: dates, No emails, catch-up once placed ----------
+
+test('a new topic records the dates of its low ratings ("none" without), and later runs add to them', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    const s = await run(api, fakes({ rowsByDate: { '2026-11-25': [
+        r(601, 'Brand New Topic', 'Live New', '2026-11-25', 2),
+        r(602, 'Good Topic', 'Live Good', '2026-11-25', 5),
+    ] } }));
+    assert.equal(s.newTopics, 2);
+    const un = api.tab(TAB.unplaced);
+    assert.equal(un[1][5], '2026-11-25');
+    assert.equal(un[2][5], 'none');
+    await run(api, fakes({ rowsByDate: { '2026-11-27': [r(603, 'Brand New Topic', 'Live New', '2026-11-27', 1), r(604, 'Good Topic', 'Live Good', '2026-11-27', 2)] } }));
+    assert.equal(api.tab(TAB.unplaced)[1][5], '2026-11-25, 2026-11-27');
+    assert.equal(api.tab(TAB.unplaced)[2][5], '2026-11-27');
+});
+
+test('a topic marked No emails is not reported, re-added or recorded', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    api.tab(TAB.unplaced).push(['Training Session', 'setup', '', '', '', 'none', 'No emails', 'x@ik.com', '2026-11-29']);
+    const s = await run(api, fakes({ rowsByDate: { '2026-11-26': [r(701, 'Training Session', 'Training', '2026-11-26', 2), r(702, 'Training Session', 'Training', '2026-11-26', 1)] } }));
+    assert.deepEqual(s.unplacedLow, []);
+    assert.deepEqual(s.unplacedAdded, []);
+    assert.equal(s.notEmailed, 2);
+    assert.equal(s.newTopics, 0);
+    assert.equal(api.tab(TAB.unplaced)[1][5], 'none');
+});
+
+test('once placed, a topic gets drafts for its low ratings from before the run (catch-up), that topic only, once', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    api.tab('IP Domain - ML').push(['Domain', 'SprintUp Topic', 'me@ik.com', '', '']);
+    api.tab(TAB.unplaced).push(['SprintUp Topic', '2026-11-19', 'Live SU', 'SprintUp (3)', '', '2026-10-01, 2026-11-18, 2026-11-25', 'Placed', 'x@ik.com', '2026-11-29']);
+    const fetched = [];
+    const f = fakes({
+        rowsByDate: { '2026-11-18': [
+            r(801, 'SprintUp Topic', 'Live SU', '2026-11-18', 2),
+            r(802, 'Deep Learning I', 'Live DL', '2026-11-18', 2),
+        ] },
+        people: { 801: { name: 'Meera', email: 'meera@example.com' }, 802: { name: 'Dev', email: 'dev@example.com' } },
+    });
+    const fetchDay = f.metabase.fetchDay;
+    f.metabase.fetchDay = async (date, q) => { fetched.push(date); return fetchDay(date, q); };
+    const s = await run(api, f);
+    assert.equal(s.catchUpDays, 1, '2026-10-01 is over 30 days old; 2026-11-25 is in the run anyway');
+    assert.equal(fetched.filter((d) => d === '2026-11-18').length, 1);
+    assert.deepEqual(f.lookups.map(String), ['801'], "another topic's rating on that day waits for its own run");
+    assert.equal(s.drafted.length, 1);
+    assert.equal(drafted(api)[0][0], '801|2026-11-18|Live SU');
+
+    const s2 = await run(api, f);
+    assert.equal(s2.drafted.length, 0, 'not drafted twice');
+    assert.equal(s2.alreadyDone, 1);
+});
+
+test('catch-up for a placed topic with no dates recorded covers First seen minus the lookback', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    api.tab('IP Domain - ML').push(['Domain', 'Older New Topic', 'me@ik.com', '', '']);
+    api.tab(TAB.unplaced).push(['Older New Topic', '2026-11-24', 'Live ONT', '', 'Had low ratings when first seen']);
+    const f = fakes({
+        rowsByDate: { '2026-11-20': [r(901, 'Older New Topic', 'Live ONT', '2026-11-20', 2)] },
+        people: { 901: { name: 'Lata', email: 'lata@example.com' } },
+    });
+    const s = await run(api, f);
+    assert.equal(s.catchUpDays, 6, '2026-11-17 to 2026-11-22; the run covers 2026-11-23 on');
+    assert.equal(s.drafted.length, 1);
+});
+
 test('a learner without an email is skipped and the claim says why', async () => {
     const api = new FakeSheetsApi(teamSheet());
     const f = fakes({ rowsByDate: { '2026-11-28': [r(107, 'Deep Learning I', 'Live DL1', '2026-11-28', 3)] } });

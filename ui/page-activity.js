@@ -34,6 +34,8 @@ function runDetail(r) {
     if (r.noSender && r.noSender.length) parts.push(html`<h4>Low ratings on topics with no Sender</h4>${list(r.noSender, (d) => html`${d.topic} <span class="faint">· ${d.tab}</span>`)}`);
     if (r.unplacedLow && r.unplacedLow.length) parts.push(html`<h4>Low ratings on topics not in any tab (nobody was emailed)</h4>${list(r.unplacedLow, (u) => html`${u.topic} <span class="faint">· ${plural(u.learners, 'low rating')}</span>`)}`);
     if (r.unplacedAdded && r.unplacedAdded.length) parts.push(html`<h4>New topics not in any tab</h4>${list(r.unplacedAdded, (t) => t)}`);
+    if (r.catchUpDays) parts.push(html`<h4>Newly placed topics</h4><div class="small muted">Also read ${plural(r.catchUpDays, 'earlier day')} for topics placed after they had low ratings (classes up to 30 days old).</div>`);
+    if (r.notEmailed) parts.push(html`<h4>Topics marked No emails</h4><div class="small muted">${plural(r.notEmailed, 'low rating')} on them, nobody emailed, as the team chose.</div>`);
     if (r.problems && r.problems.length) parts.push(html`<h4>Problems noticed</h4>${list(r.problems, (p) => p)}`);
     return parts.length ? parts : html`<div class="small muted">Nothing else to show.</div>`;
 }

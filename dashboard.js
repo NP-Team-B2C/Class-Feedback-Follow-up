@@ -1,5 +1,5 @@
 // Dashboard controller: state, data loading, routing, shared actions. Pages live in ui/page-*.js.
-import { TEAM_SHEET_ID } from './lib/config.js';
+import { TEAM_SHEET_ID, UNPLACED_STATUS } from './lib/config.js';
 import { connect, disconnect, currentAccount, sheetsApi, allowGmailRead, hasGmailRead } from './lib/google.js';
 import { followUpPrefs } from './lib/followups.js';
 import { cleanFilter, DEFAULT_FILTER } from './lib/stats.js';
@@ -12,7 +12,8 @@ import { myRoles, diffRoles, absorbOwnChange } from './lib/roles.js';
 import { nextSlot, lastSlot, slotsOf, cleanSlots, isDefaultSlots } from './lib/schedule.js';
 import { pendingUpdates, appliedAlready } from './lib/topic-sync.js';
 import { placesOf, entriesAt, needsNewDecision } from './lib/routing.js';
-import { html, mount, icon, avatar, nameOf, toast, confirmDialog, busy, whenLong, openLayer, segmented } from './ui/kit.js';
+import { html, mount, icon, avatar, nameOf, toast, confirmDialog, busy, whenLong, openLayer, segmented, plural } from './ui/kit.js';
+import { NEW_TAB, hasLow } from './ui/page-new-topics.js';
 import * as overview from './ui/page-overview.js';
 import * as topics from './ui/page-topics.js';
 import * as decisions from './ui/page-decisions.js';
@@ -42,6 +43,7 @@ const state = {
     sites: { metabase: null, uplevel: null },
     route: 'overview',
     topics: { tab: '', filter: 'all', query: '' },
+    newTopics: { selected: new Set() },
     activity: { open: null },
     gmailRead: false,
     followups: { loading: false, data: null, error: null, selected: new Set(), filter: '', checkedAt: null, lastResult: null },
@@ -69,7 +71,7 @@ function derive() {
     const m = state.model;
     const me = state.me && state.me.email;
     const noUpdates = { tabs: [], added: 0, merged: 0, linked: 0, retired: 0, fresh: 0, renamed: 0, moved: 0 };
-    const empty = { roles: {}, diffs: [], pending: [], pendingForMe: [], team: me ? [me] : [], senderOf: () => '', candidates: () => [], updates: noUpdates, updatesDismissed: false, unplaced: [] };
+    const empty = { roles: {}, diffs: [], pending: [], pendingForMe: [], team: me ? [me] : [], senderOf: () => '', candidates: () => [], updates: noUpdates, updatesDismissed: false, unplaced: [], notEmailed: [] };
     if (!m || !me) return empty;
     // Once a topic list is applied, later edits in the sheet are the team's: only a newer list is offered
     const updates = state.seed && !appliedAlready(m.settings.topic_list_version, state.seed.version) ? pendingUpdates(state.seed, m.tabs) : noUpdates;
@@ -96,8 +98,8 @@ function derive() {
     // Topics in no tab; the ones with low ratings in the last run first
     const lowLast = new Map(((state.status.lastRun && state.status.lastRun.unplacedLow) || []).map((u) => [normKey(u.topic), u.learners]));
     const unplaced = m.unplaced.list.map((u) => ({ ...u, low: lowLast.get(normKey(u.topic)) || 0 }))
-        .sort((a, b) => (b.low > 0) - (a.low > 0));
-    return { roles, diffs, pending, pendingForMe, team: teamEmails(m, me), senderOf, candidates, updates, updatesDismissed, unplaced };
+        .sort((a, b) => hasLow(b) - hasLow(a));
+    return { roles, diffs, pending, pendingForMe, team: teamEmails(m, me), senderOf, candidates, updates, updatesDismissed, unplaced, notEmailed: m.unplaced.noEmails };
 }
 
 // ---------- Loading ----------
@@ -147,6 +149,10 @@ function renderSidebar() {
             if (d.pendingForMe.length) badge = html`<span class="badge alert" title="Waiting for you">${d.pendingForMe.length}</span>`;
             else if (d.pending.length) badge = html`<span class="badge">${d.pending.length}</span>`;
         }
+        if (r === 'topics' && d.unplaced.length) {
+            const low = d.unplaced.some(hasLow);
+            badge = html`<span class="badge ${low ? 'alert' : ''}" title="New topics in no program">${d.unplaced.length}</span>`;
+        }
         if (r === 'activity' && d.diffs.length) badge = html`<span class="badge accent" title="Changes to your topics">${d.diffs.length}</span>`;
         if (r === 'followups') {
             const due = ((state.followups.data && state.followups.data.list) || []).filter((x) => x.status === 'due').length;
@@ -180,6 +186,12 @@ function jumpToAnchor() {
 function render() {
     derived = derive();
     state.route = routeFromHash();
+    // #topics?new (from the toolbar popup) opens New topics
+    if (state.route === 'topics' && location.hash.split('?')[1] === 'new') {
+        state.topics.tab = NEW_TAB;
+        state.topics.query = '';
+        history.replaceState(null, '', `${location.pathname}${location.search}#topics`);
+    }
     renderSidebar();
     const page = PAGES[state.route];
     mount($('main'), page.render(ctx));
@@ -464,6 +476,72 @@ ctx.ops.saveCells = async (changes, message = 'Saved') => {
         await save({ snapshot: state.snapshot });
     }
     render();
+    toast(message);
+};
+
+/**
+ * New topics and topics added ahead of time (ui/page-new-topics.js). p.mode:
+ *   'add'   {tab, section, sectionDefaults?, topics}  into a program's section (a new one with sectionDefaults)
+ *   'new'   {program: {name, section, sender, cc, topics, cohortText}}
+ *   'alias' {target: {tab, row, topic, section}}      another Uplevel name of a topic (Also matches)
+ *   'none'  {reason}                                  No emails;  'undo': back to New topics
+ * p.names: the topic names; p.lowNames: those that had low ratings. `done` runs once the sheet is
+ * written (the drawer closes), before the offer to draft now.
+ */
+ctx.ops.placeTopics = async (p, done = () => {}) => {
+    const me = state.me.email;
+    const store = state.store;
+    const before = myRoles(state.model.tabs, me);
+    const names = p.names || [];
+    const n = names.length;
+    // New topics among them that had low ratings nobody was emailed about (typed names included)
+    const waitingLow = ctx.d.unplaced.filter((u) => hasLow(u) && names.some((x) => normKey(x) === normKey(u.topic))).map((u) => u.topic);
+    let message;
+    if (p.mode === 'add') {
+        await store.addTopics(p.tab, p.section, p.topics, p.sectionDefaults || null);
+        message = n ? `Added ${n === 1 ? `“${names[0]}”` : plural(n, 'topic')} to ${p.tab} › ${p.section}` : `Added the section ${p.section} to ${p.tab}`;
+    } else if (p.mode === 'new') {
+        const r = await store.createProgram(p.program);
+        message = `Created the program ${p.program.name}${n ? ` with ${plural(n, 'topic')}` : ''}`;
+        if (r.cohortExisting) message += `. The Cohorts tab already sends “${p.program.cohortText}” to ${r.cohortExisting}; change it there if needed`;
+    } else if (p.mode === 'alias') {
+        await store.addAlsoMatches(p.target, names[0]);
+        message = `“${names[0]}” now goes to ${p.target.topic} (${p.target.tab})`;
+    } else if (p.mode === 'none') {
+        await store.setUnplacedStatus(names, UNPLACED_STATUS.noEmails, p.reason || '');
+        message = `${n === 1 ? `“${names[0]}”` : plural(n, 'topic')} marked No emails`;
+    } else if (p.mode === 'undo') {
+        await store.setUnplacedStatus(names, '');
+        message = `“${names[0]}” is back in New topics`;
+    }
+    if (['add', 'new', 'alias'].includes(p.mode) && n) await store.setUnplacedStatus(names, UNPLACED_STATUS.placed);
+    for (const k of names) state.newTopics.selected.delete(normKey(k));
+    done();
+    await reload();
+    if (state.model) {
+        state.snapshot = snap(absorbOwnChange(state.snapshot && state.snapshot.roles, before, myRoles(state.model.tabs, me)));
+        await save({ snapshot: state.snapshot });
+    }
+    render();
+    // Low ratings waiting on a placed topic: drafted by its Sender's next run
+    const low = ['add', 'new', 'alias'].includes(p.mode) ? waitingLow : [];
+    if (!low.length || !state.model) { toast(message); return; }
+    const sendersOf = (topic) => [...new Set((state.model.index.get(normKey(topic)) || []).map((e) => e.sender))];
+    const mine = low.filter((t) => sendersOf(t).includes(me));
+    const others = [...new Set(low.flatMap(sendersOf).filter((s) => s && s !== me))];
+    if (mine.length && !state.status.running) {
+        toast(message);
+        const ok = await confirmDialog({
+            title: 'Draft the waiting emails now?',
+            message: `You're the Sender for ${mine.length === 1 ? `“${mine[0]}”, which` : `${mine.length} of these topics, which`} had low ratings nobody was emailed about. A run now covers them, for classes up to 30 days old.`,
+            confirm: 'Run now', cancel: 'Later',
+        });
+        if (ok) await ctx.ops.run();
+        return;
+    }
+    const noSender = low.filter((t) => !sendersOf(t).some(Boolean));
+    if (others.length) message += `. Their waiting low ratings go to ${others.map(nameOf).join(', ')}'s Gmail on their next run`;
+    else if (noSender.length) message += '. Give it a Sender so its waiting low ratings reach someone';
     toast(message);
 };
 

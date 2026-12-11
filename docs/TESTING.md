@@ -61,6 +61,25 @@ Test 1 drafts to yourself first, by changing To).
 4. Click **Check for replies**: that learner now shows under **Follow-up waiting in your Gmail
    drafts**. Nothing more goes to them until you send it, and none at all once they reply.
 
+## Test 5: new topics
+
+1. Open **Topics**. **New topics** at the top of the list shows how many rated topics no program
+   lists yet (the sidebar and Overview show it too). Open it.
+2. Tick the SprintUp topics and click **Place N topics** → **New program**. Type the name and the
+   first section, set the Sender to yourself, and check **Cohort names containing** says
+   "SprintUp". Click **Create program**.
+   - The team sheet has a new **SprintUp** tab with the section and the topics, and the
+     **Cohorts** tab a "SprintUp" row. **Unplaced topics** marks the topics *Placed*.
+   - If they had low ratings, the extension asks **Draft the waiting emails now?** Click **Run
+     now**: the run also reads the earlier days those ratings were on (Activity says how many),
+     for classes up to 30 days old, and drafts them in your Gmail.
+3. For a topic that is a new name of one we have (the **Looks like …** hint, or **Place** → **Same
+   as a topic**): pick the topic. Its row in the sheet gets the new name in **Also matches**.
+4. For a topic we don't email about: **No emails** with a reason. It moves to **Not emailed**
+   under the list; **Undo** brings it back.
+5. In any program: **+ New section** and **+ Add topic** add topics ahead of time.
+6. Ask a colleague to open their extension: they see the same New topics list, without what you placed.
+
 ## Want more data to test with?
 
 On **Overview**, click **Choose dates** under Run now. Pick the last few days (up to 62), or a

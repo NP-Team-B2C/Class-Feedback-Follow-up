@@ -4,6 +4,7 @@ import { PERIODS, periodDates, periodTotals, lastRunTotals, topicOptions, people
 import { istToday } from '../lib/text.js';
 import { PLACE_SEP } from '../lib/routing.js';
 import { html, icon, whenLong, whenShort, dateShort, relative, greeting, firstWord, nameOf, plural, tabHue } from './kit.js';
+import { NEW_TAB, hasLow } from './page-new-topics.js';
 
 export function loadingPage() {
     return html`<div class="page"><div class="loading"><div class="spinner"></div></div></div>`;
@@ -187,12 +188,12 @@ function attentionItems(ctx) {
     if (d.diffs.length) items.push({ icon: 'users', kind: 'hue-teal', title: `Your topics changed (${d.diffs.length})`, sub: 'Someone updated a Sender or CC', go: 'activity' });
     if (d.updates.tabs.length && !d.updatesDismissed) items.push({ icon: 'sparkle', kind: 'hue-violet', title: 'New topics from the latest KYPs', sub: `${plural(d.updates.added + d.updates.linked + d.updates.retired, 'topic')} to add, rename or move in the team sheet`, go: 'topics' });
     if (d.unplaced.length) {
-        const low = d.unplaced.filter((u) => u.low);
+        const low = d.unplaced.filter(hasLow);
         const names = low.slice(0, 3).map((u) => u.topic).join(', ') + (low.length > 3 ? '…' : '');
         items.push({
-            icon: 'layers', kind: low.length ? 'warn' : 'hue-indigo', title: `${plural(d.unplaced.length, 'topic')} not in any tab`,
-            sub: low.length ? `Low ratings in the last run, nobody emailed: ${names}` : 'Ratings for these reach no one yet',
-            go: 'settings', anchor: 'unplaced',
+            icon: 'layers', kind: low.length ? 'warn' : 'hue-indigo', title: `${plural(d.unplaced.length, 'new topic')} ${d.unplaced.length === 1 ? 'needs' : 'need'} a program`,
+            sub: low.length ? `Low ratings nobody was emailed about: ${names}` : 'Ratings for these reach no one yet',
+            go: 'topics', tab: NEW_TAB,
         });
     }
     if (m && m.problems.length) items.push({ icon: 'info', kind: 'hue-pink', title: `${plural(m.problems.length, 'problem')} in the team sheet`, sub: m.problems[0].message, go: 'settings', anchor: 'sheet-health' });
@@ -205,7 +206,7 @@ function attention(ctx) {
         <div class="card-head pad"><h2 class="card-title">Needs your attention</h2></div>
         ${items.length
             ? html`<div class="list" style="margin-top:6px">${items.map((it) => html`
-                <a class="row click" href="#${it.go}" data-go="${it.go}" ${it.filter ? html`data-filter="${it.filter}"` : ''} ${it.anchor ? html`data-anchor="${it.anchor}"` : ''}>
+                <a class="row click" href="#${it.go}" data-go="${it.go}" ${it.filter ? html`data-filter="${it.filter}"` : ''} ${it.anchor ? html`data-anchor="${it.anchor}"` : ''} ${it.tab ? html`data-tab="${it.tab}"` : ''}>
                     <div class="row-icon ${it.kind}">${icon(it.icon, 'sm')}</div>
                     <div class="row-main"><div class="row-title">${it.title}</div><div class="row-sub">${it.sub}</div></div>
                     ${icon('chevron', 'chev sm')}
