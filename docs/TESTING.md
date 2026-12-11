@@ -88,6 +88,18 @@ Test 1 drafts to yourself first, by changing To).
    and Class decisions and Cohorts rows that named it show the new name.
 8. Ask a colleague to open their extension: they see the same New topics list, without what you placed.
 
+## Test 6: updating
+
+Needs a version on GitHub newer than yours (after the next release is pushed).
+1. Overview shows **Version … is available**; the toolbar icon shows **↑**; Settings → About says
+   the same, with **Check now**.
+2. Click **Update** → **Choose the folder and update**, pick the folder `chrome://extensions` shows
+   as **Loaded from**, and allow Chrome to edit it. Picking another folder is refused.
+3. It downloads and writes the files, restarts, and the dashboard opens with **Updated to version …**.
+   `chrome://extensions` shows the new version. Your settings are as they were.
+4. Optional: put a version above yours in the team sheet's Settings tab, `min_version`. Overview
+   says **Update needed to run**, and Run now stops with the same message. Then empty it again.
+
 ## Want more data to test with?
 
 On **Overview**, click **Choose dates** under Run now. Pick the last few days (up to 62), or a

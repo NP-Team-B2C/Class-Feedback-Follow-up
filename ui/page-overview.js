@@ -5,6 +5,7 @@ import { istToday } from '../lib/text.js';
 import { PLACE_SEP } from '../lib/routing.js';
 import { html, icon, whenLong, whenShort, dateShort, relative, greeting, firstWord, nameOf, plural, tabHue } from './kit.js';
 import { NEW_TAB, hasLow } from './page-new-topics.js';
+import { updateBanner } from './update.js';
 
 export function loadingPage() {
     return html`<div class="page"><div class="loading"><div class="spinner"></div></div></div>`;
@@ -297,6 +298,7 @@ export function render(ctx) {
             <h1 class="title">${greeting()}, ${first}</h1>
             <p class="subtitle">Here's where your follow-ups with learners stand.</p>
         </div></header>
+        ${updateBanner(ctx)}
         <div id="live-run">${runBlock(ctx)}</div>
         ${numbers(ctx)}
         <div class="grid-2" style="margin-top:24px">${attention(ctx)}${myTopics(ctx)}</div>

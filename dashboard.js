@@ -21,6 +21,7 @@ import * as decisions from './ui/page-decisions.js';
 import * as activity from './ui/page-activity.js';
 import * as email from './ui/page-email.js';
 import * as settings from './ui/page-settings.js';
+import { startUpdate, chooseFolder, savedFolder, announceUpdate } from './ui/update.js';
 import * as followups from './ui/page-followups.js';
 
 const PAGES = { overview, topics, decisions, followups, activity, email, settings };
@@ -47,6 +48,7 @@ const state = {
     newTopics: { selected: new Set() },
     activity: { open: null },
     gmailRead: false,
+    updateFolderChosen: false,
     followups: { loading: false, data: null, error: null, selected: new Set(), filter: '', checkedAt: null, lastResult: null },
     emailTab: 'first',
     overviewFilter: { ...DEFAULT_FILTER },
@@ -646,6 +648,21 @@ ctx.ops.reload = async (btn) => {
 
 const ACTIONS = {};
 for (const p of Object.values(PAGES)) if (p.actions) Object.assign(ACTIONS, p.actions(ctx));
+// Updating the extension (ui/update.js): Overview banner, popup, Settings → About
+Object.assign(ACTIONS, {
+    update: () => startUpdate(ctx),
+    'update-check': (el) => busy(el, async () => {
+        const r = await chrome.runtime.sendMessage({ type: 'update:check' });
+        await refreshStatus();
+        render();
+        toast(r && r.updateAvailable ? `Version ${r.update.latest} is available` : r && r.update && r.update.error ? "Couldn't check GitHub. Try again later." : 'You have the latest version', r && r.update && r.update.error ? 'bad' : 'good');
+    }, 'Checking…'),
+    'update-folder': async () => {
+        await chooseFolder(ctx);
+        state.updateFolderChosen = !!(await savedFolder());
+        render();
+    },
+});
 
 async function guard(fn) {
     try { await fn(); } catch (e) { toast(String((e && e.message) || e), 'bad'); }
@@ -733,6 +750,13 @@ async function loadSeed() {
     state.gmailRead = await hasGmailRead();
     await refreshStatus();
     if (!state.status.nextRun) state.status.nextRun = nextSlot(Date.now(), slotsOf(state.personal));
+    state.updateFolderChosen = !!(await savedFolder());
+    await announceUpdate();
+    // Look for a newer version now if the last look was a while ago (the service worker also does, every few hours)
+    const u = state.status.update;
+    if (!u || !u.checkedAt || Date.now() - u.checkedAt > 30 * 60 * 1000) {
+        chrome.runtime.sendMessage({ type: 'update:check' }).then(async () => { await refreshStatus(); render(); }).catch(() => {});
+    }
     if (state.me && state.sheetId) {
         state.loading = true;
         render();

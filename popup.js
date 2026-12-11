@@ -10,6 +10,7 @@ function attention(s) {
     const items = [];
     if (!s.google || !s.sheetId) items.push({ icon: 'sliders', kind: 'warn', title: 'Finish setup', sub: 'Connect your Google account', go: 'overview' });
     if (r && r.pendingDecisions && r.pendingDecisions.forMe) items.push({ icon: 'signpost', kind: 'warn', title: `${plural(r.pendingDecisions.forMe, 'class session')} ${r.pendingDecisions.forMe === 1 ? 'needs' : 'need'} you to pick a program`, go: 'decisions' });
+    if (s.updateAvailable) items.push({ icon: 'sparkle', kind: 'hue-blue', title: `Version ${s.update.latest} is available`, sub: 'Open to update (about a minute)', go: 'overview' });
     if (r && r.newTopics) items.push({ icon: 'layers', kind: r.unplacedLow && r.unplacedLow.length ? 'warn' : 'hue-indigo', title: `${plural(r.newTopics, 'new topic')} ${r.newTopics === 1 ? 'needs' : 'need'} a program`, sub: 'As of the last run', go: 'topics?new' });
     if (r && r.noSender && r.noSender.length) items.push({ icon: 'userPlus', kind: 'warn', title: `${plural(r.noSender.length, 'topic')} with low ratings ${r.noSender.length === 1 ? 'has' : 'have'} no Sender`, go: 'topics' });
     if (r && !r.error && r.failed && r.failed.length) items.push({ icon: 'alert', kind: 'bad', title: `${plural(r.failed.length, 'email')} failed last run`, go: 'activity' });
@@ -67,7 +68,7 @@ function view(s) {
 
 async function refresh(force) {
     const s = await chrome.runtime.sendMessage({ type: 'status' });
-    const key = JSON.stringify([s.running, s.stopping, s.progress, s.lastRun && s.lastRun.at, s.mode, s.autoRun, s.google && s.google.email, s.sheetId, confirming]);
+    const key = JSON.stringify([s.running, s.stopping, s.progress, s.lastRun && s.lastRun.at, s.mode, s.autoRun, s.google && s.google.email, s.sheetId, confirming, s.updateAvailable]);
     if (!force && key === last) return;
     last = key;
     mount($('pop'), view(s));

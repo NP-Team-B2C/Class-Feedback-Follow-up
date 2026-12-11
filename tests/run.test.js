@@ -309,6 +309,21 @@ test('a class with no topic in Uplevel is flagged once by its class name, and ro
     assert.equal(drafted(api)[0][4], cls);
 });
 
+// ---------- The team's minimum version ----------
+
+test('a version below the team minimum does not run; at or above it, or with no minimum, it does', async () => {
+    const api = new FakeSheetsApi(teamSheet());
+    api.tab(TAB.settings).push(['min_version', '0.9.0']);
+    const rows = { '2026-11-28': [r(101, 'Deep Learning I', 'Live DL', '2026-11-28', 2)] };
+    const people = { 101: { name: 'Ravi', email: 'ravi@example.com' } };
+    const old = await run(api, fakes({ rowsByDate: rows, people }), { version: '0.8.2' });
+    assert.match(old.error, /needs version 0\.9\.0 or newer to run, and you have 0\.8\.2/);
+    assert.equal(drafted(api).length, 0, 'nothing claimed or drafted');
+    const ok = await run(api, fakes({ rowsByDate: rows, people }), { version: '0.9.0' });
+    assert.equal(ok.error, null);
+    assert.equal(ok.drafted.length, 1);
+});
+
 // ---------- New topics: dates, No emails, catch-up once placed ----------
 
 test('a new topic records the dates of its low ratings ("none" without), and later runs add to them', async () => {

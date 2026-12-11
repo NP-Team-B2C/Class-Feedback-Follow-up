@@ -467,6 +467,10 @@ textarea.input.pd-names { min-height: 96px; }
 .drawer-title .rename-btn { margin-left: 8px; font: 500 12.5px/1 var(--font); letter-spacing: 0; }
 .rn-keep { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text-2); cursor: pointer; }
 .rn-keep input { margin-top: 2px; accent-color: var(--accent); }
+.update-progress { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-size: 13.5px; color: var(--text-2); }
+.update-progress[hidden] { display: none; }
+.update-steps { padding-left: 20px; }
+.update-steps li + li { margin-top: 6px; }
 
 /* ---------- Decisions ---------- */
 .decision + .decision { margin-top: 14px; }

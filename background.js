@@ -1,11 +1,15 @@
 // Service worker: each person's run schedule, catch-up after missed runs, and the run itself.
-import { DEFAULT_SLOTS, TEAM_SHEET_ID } from './lib/config.js';
+import { DEFAULT_SLOTS, TEAM_SHEET_ID, UPDATE_CHECK_MINUTES } from './lib/config.js';
 import { sheetsApi, gmail, currentAccount, hasGmailRead } from './lib/google.js';
 import { followUps } from './lib/followups.js';
 import { createSites } from './lib/sites.js';
 import { SheetStore } from './lib/sheet.js';
 import { runOnce, checkRange } from './lib/run.js';
 import { lastSlot, nextSlot, slotsOf } from './lib/schedule.js';
+import { latestVersion, compareVersions } from './lib/updater.js';
+
+/** This copy's version; the team sheet's min_version and GitHub's latest are compared with it */
+const VERSION = chrome.runtime.getManifest().version;
 
 const TICK_MINUTES = 15;
 const LOCK_MAX_MS = 45 * 60 * 1000;
@@ -44,6 +48,7 @@ async function doRun(trigger, range = null) {
             personal: s.personal || {},
             range,
             canReadGmail: await hasGmailRead(),
+            version: VERSION,
             onProgress: async (text) => {
                 // Once Stop is clicked the page keeps saying so until the run has wound down
                 const { stopRequested } = await chrome.storage.session.get('stopRequested');
@@ -96,7 +101,7 @@ async function followUpNow(keys) {
     try {
         out = await followUps({
             store: new SheetStore(sheetsApi, s.sheetId, me.email), gmail, uplevel: sites.uplevel, me, personal: s.personal || {},
-            keys, force: true, create: true, allTopics: true,
+            keys, force: true, create: true, allTopics: true, version: VERSION,
             onProgress: setProgress,
             shouldStop: async () => !!(await chrome.storage.session.get('stopRequested')).stopRequested,
         });
@@ -119,13 +124,33 @@ async function followUpNow(keys) {
     return out;
 }
 
+/** Is a newer version on GitHub (as of the last check)? */
+const newer = (update) => !!(update && update.latest && compareVersions(update.latest, VERSION) > 0);
+
+/** Look on GitHub for a newer version (every few hours, and when a page asks). Remembered in storage. */
+async function checkForUpdate() {
+    const { update } = await chrome.storage.local.get('update');
+    try {
+        const latest = await latestVersion((url, init) => fetch(url, init));
+        await chrome.storage.local.set({ update: { latest, checkedAt: Date.now(), error: '' } });
+    } catch (e) {
+        await chrome.storage.local.set({ update: { ...(update || {}), checkedAt: Date.now(), error: String((e && e.message) || e) } });
+    }
+    const { lastRun } = await chrome.storage.local.get('lastRun');
+    await updateBadge(lastRun || {});
+}
+
 async function updateBadge(summary) {
+    const { update } = await chrome.storage.local.get('update');
     if (summary.error) {
         chrome.action.setBadgeBackgroundColor({ color: '#b42318' });
         chrome.action.setBadgeText({ text: '!' });
     } else if (summary.pendingDecisions && summary.pendingDecisions.forMe) {
         chrome.action.setBadgeBackgroundColor({ color: '#b54708' });
         chrome.action.setBadgeText({ text: String(summary.pendingDecisions.forMe) });
+    } else if (newer(update)) {
+        chrome.action.setBadgeBackgroundColor({ color: '#2563eb' });
+        chrome.action.setBadgeText({ text: '↑' });
     } else {
         chrome.action.setBadgeText({ text: '' });
     }
@@ -167,6 +192,7 @@ async function maybeRunScheduled() {
 async function ensureAlarm() {
     const a = await chrome.alarms.get('tick');
     if (!a) chrome.alarms.create('tick', { delayInMinutes: 1, periodInMinutes: TICK_MINUTES });
+    if (!(await chrome.alarms.get('update-check'))) chrome.alarms.create('update-check', { delayInMinutes: 2, periodInMinutes: UPDATE_CHECK_MINUTES });
 }
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
@@ -174,6 +200,13 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
         // Start counting from now: don't run straight away for a slot that passed before install
         await chrome.storage.local.set({ lastScheduledSlot: lastSlot(Date.now(), DEFAULT_SLOTS), autoRun: true });
         chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html#setup') });
+    }
+    // Updated from the dashboard (Update): open it again on the new version
+    if (reason === 'update') {
+        const { justUpdated } = await chrome.storage.local.get('justUpdated');
+        if (justUpdated && Date.now() - justUpdated.at < 10 * 60 * 1000) chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html#overview') });
+        const { lastRun } = await chrome.storage.local.get('lastRun');
+        await updateBadge(lastRun || {});
     }
     await ensureAlarm();
 });
@@ -185,6 +218,7 @@ chrome.runtime.onStartup.addListener(async () => {
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
     if (alarm.name === 'tick') await maybeRunScheduled();
+    if (alarm.name === 'update-check') await checkForUpdate();
 });
 
 chrome.notifications.onClicked.addListener(() => {
@@ -211,16 +245,22 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
             await chrome.storage.session.set({ stopRequested: true, progress: 'Finishing the email in hand' });
             return { stopped: true };
         }
+        if (msg.type === 'update:check') {
+            await checkForUpdate();
+            const { update } = await chrome.storage.local.get('update');
+            return { version: VERSION, update: update || null, updateAvailable: newer(update) };
+        }
         if (msg.type === 'status') {
             const [{ running, progress, stopRequested }, local] = await Promise.all([
                 chrome.storage.session.get(['running', 'progress', 'stopRequested']),
-                chrome.storage.local.get(['lastRun', 'autoRun', 'google', 'personal']),
+                chrome.storage.local.get(['lastRun', 'autoRun', 'google', 'personal', 'update']),
             ]);
             return {
                 running: !!running, progress: progress || '', stopping: !!(running && stopRequested),
                 lastRun: local.lastRun || null, sheetId: TEAM_SHEET_ID, autoRun: local.autoRun !== false,
                 google: local.google || null, nextRun: nextSlot(Date.now(), slotsOf(local.personal)),
                 mode: local.personal && local.personal.mode === 'send' ? 'send' : 'draft',
+                version: VERSION, update: local.update || null, updateAvailable: newer(local.update),
             };
         }
         if (msg.type === 'badge') {

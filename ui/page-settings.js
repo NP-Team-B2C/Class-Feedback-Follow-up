@@ -1,4 +1,5 @@
 import { kypDate } from '../lib/topic-sync.js';
+import { versionRows } from './update.js';
 import { GOOGLE_CLIENT_ID, METABASE_URL, UPLEVEL_URL, TEAM_QUESTION_ID, DEFAULT_SLOTS, TEAM_SHEET_URL } from '../lib/config.js';
 import { slotsOf, describeSlots, DAY_CHOICES, parseDay, timeText, onDay, isDefaultSlots } from '../lib/schedule.js';
 import { followUpPrefs } from '../lib/followups.js';
@@ -228,6 +229,7 @@ export function render(ctx) {
 
         <div class="group-title">About</div>
         <div class="group">
+            ${versionRows(ctx, ctx.state.updateFolderChosen)}
             <div class="row"><div class="row-main"><div class="row-title">Extension ID</div><div class="row-sub"><code>${chrome.runtime.id}</code></div></div></div>
             <div class="row"><div class="row-main"><div class="row-title">Google redirect URI</div><div class="row-sub"><code>${redirect}</code></div></div>
                 <button class="btn sm quiet" data-action="copy" data-text="${redirect}">${icon('copy', 'xs')} Copy</button></div>

@@ -82,7 +82,8 @@ Use your normal Chrome profile, the one where you use Gmail, Metabase and Upleve
 1. **Get the files.** On the GitHub repo page: **Code → Download ZIP**. Unzip it somewhere
    permanent, e.g. `Documents\class-feedback-follow-up`. Chrome runs the extension from this folder,
    so don't delete it.
-   - If you use git: `git clone` it instead, and `git pull` later to update.
+   - If you use git: `git clone` it instead. Either way, later versions come through the
+     extension's own **Update** button (see "Updating to a new version" below).
 2. **Install.** Open `chrome://extensions`, turn on **Developer mode** (top right), click
    **Load unpacked**, and choose the folder that contains `manifest.json`.
    - If "Load unpacked" is greyed out, your company's Chrome policy blocks it. Ask IT.
@@ -143,8 +144,28 @@ Good to know:
 
 ### Updating to a new version
 
-Download the ZIP again (or `git pull`), replace the folder's contents, then click the reload
-icon on the extension in `chrome://extensions`. Your settings stay.
+From version 0.9.0 the extension updates itself from GitHub:
+1. When a newer version is on GitHub (it looks every 3 hours, and when the dashboard opens),
+   Overview shows **Version … is available**, the toolbar popup says so, and the toolbar icon
+   shows **↑**. Until someone clicks Update, they keep running the version they have.
+2. Click **Update**. The first time, pick the extension's folder: on `chrome://extensions`,
+   Class Feedback Follow-up shows it as **Loaded from**. Chrome then asks to let the extension
+   edit that folder: allow it. (The extension checks it's really its own folder first.)
+3. It downloads the new files, writes them into the folder, restarts and opens again with
+   **Updated to version …**. Settings, sign-ins and drafts stay.
+
+The folder is remembered (**Settings → About → Update folder**); later Chrome may ask again to
+allow editing it, one click. If your Chrome doesn't allow extensions to write to folders (a
+company policy), **Update by hand** shows the old way: download the ZIP from GitHub, copy its
+contents over the folder, and click the reload icon on `chrome://extensions`.
+
+**Requiring an update.** To stop older copies from running (say a change the old version would
+get wrong), put the version in the team sheet's **Settings** tab, `min_version` (e.g. `0.9.0`).
+Anyone below it sees **Update needed to run**: their runs and Follow up now stop until they update.
+Leave it empty to let every version run.
+
+**Who decides what's offered:** whoever can push to the repository's `main` branch on GitHub
+(**Settings → Collaborators** on GitHub). Everyone's extension offers what's there.
 
 ---
 

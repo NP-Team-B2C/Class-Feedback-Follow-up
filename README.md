@@ -137,11 +137,13 @@ same people, with "Re:" and the first email's subject.
 | Follow-ups: automatic or not, how many, days, topics | Class Feedback Follow-up → Settings → Follow-ups (your own) |
 | Drafts or send automatically (your emails only) | Class Feedback Follow-up → Settings → How emails go out |
 | Turn automatic runs off | Class Feedback Follow-up → Settings → Schedule |
+| Updating to a newer version | Class Feedback Follow-up → Overview → **Update** when it says a version is available (also Settings → About). See docs/SETUP.md, "Updating to a new version" |
+| Making everyone update before they run | The sheet's **Settings** tab, `min_version` (e.g. `0.9.0`; empty = any version runs) |
 | Light or dark look | Class Feedback Follow-up → Settings → Appearance (System follows your computer) |
 | Which numbers Overview shows | The filters above them: **period** (last run, today, last 7 or 30 days, chosen dates), **topics** (a tab or one topic), **person** (you, the whole team, or one person). Periods add up the team sheet's Drafted and Follow-ups tabs; the choice is remembered on this computer |
 
 When the KYPs change, the topic list in `seed/topics.json` is updated and pushed. After
-reloading the extension, one person clicks **Topics → Review → Update the sheet**. New topics are
+updating the extension, one person clicks **Topics → Review → Update the sheet**. New topics are
 added, renamed ones keep their Sender and CC, and nothing is deleted. The sheet's Settings tab
 then records `topic_list_version`. From then on, changes the team makes in the sheet stand:
 The extension offers an update again only when a newer topic list ships. That update shows
@@ -158,6 +160,14 @@ the Curriculum Development follow-up; anyone can switch to their own version on 
 - A sheet still holding an earlier default email, unedited, gets the current one on its next load.
 - Follow-ups can use all of these except `{low_areas}` and `{low_area_questions}`: the sheet
   doesn't keep learners' ratings.
+
+## Updates
+
+New versions are pushed to the repository's `main` branch on GitHub. Each person's extension looks
+there every 3 hours and offers **Update**; clicking it writes the new files into the extension's
+folder (picked once; Chrome asks to allow editing it) and restarts. Until then they keep running the
+version they have, unless the team sheet's `min_version` says it's too old to run. Whoever can push
+to `main` decides what everyone is offered. Details: docs/SETUP.md, "Updating to a new version".
 
 ## Privacy
 
@@ -179,6 +189,8 @@ node tools/make-key.js    # only if the extension ID ever has to change (then re
   - `routing.js`, `claims.js`, `ratings.js` and `schedule.js` are pure functions.
   - `new-topics.js`: new topics (rows to insert into a tab, cohort text, catch-up days, similar names), pure.
   - `renames.js`: renames read from the Change log, and the names that follow them, pure.
+  - `updater.js`: the version on GitHub, downloading one commit's files and writing them into the
+    extension's folder (fetch and the folder are passed in). `ui/update.js` is the Update button.
   - `google.js` handles sign-in, Sheets and Gmail.
   - `sites.js` calls Metabase and Uplevel with the browser's logins.
 - `background.js`: schedule and runs. `dashboard.*` is the app shell and controller, `ui/page-*.js` are its pages, `ui/kit.js` is the small UI kit (templating, icons, dialogs, toasts), `ui.css` the design system (light and dark). `popup.*` is the toolbar popup.
