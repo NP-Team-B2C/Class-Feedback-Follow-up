@@ -145,9 +145,9 @@ async function checkForUpdate() {
     const { update } = await chrome.storage.local.get('update');
     try {
         const latest = await latestVersion((url, init) => fetch(url, init));
-        await chrome.storage.local.set({ update: { latest, checkedAt: Date.now(), error: '' } });
+        await chrome.storage.local.set({ update: { latest, checkedAt: Date.now(), checkedFor: VERSION, error: '' } });
     } catch (e) {
-        await chrome.storage.local.set({ update: { ...(update || {}), checkedAt: Date.now(), error: String((e && e.message) || e) } });
+        await chrome.storage.local.set({ update: { ...(update || {}), checkedAt: Date.now(), checkedFor: VERSION, error: String((e && e.message) || e) } });
     }
     const { lastRun } = await chrome.storage.local.get('lastRun');
     await updateBadge(lastRun || {});
@@ -214,12 +214,12 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
         await chrome.storage.local.set({ lastScheduledSlot: lastSlot(Date.now(), DEFAULT_SLOTS), autoRun: true });
         chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html#setup') });
     }
-    // Updated from the dashboard (Update): open it again on the new version
+    // Reloaded or updated: open the dashboard again after Update → Reload, and look at GitHub afresh
+    // (the last look was made by the version before, so its "newer version" may be this one)
     if (reason === 'update') {
         const { justUpdated } = await chrome.storage.local.get('justUpdated');
         if (justUpdated && Date.now() - justUpdated.at < 10 * 60 * 1000) chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html#overview') });
-        const { lastRun } = await chrome.storage.local.get('lastRun');
-        await updateBadge(lastRun || {});
+        await checkForUpdate();
     }
     await ensureAlarm();
 });

@@ -144,20 +144,25 @@ Good to know:
 
 ### Updating to a new version
 
-From version 0.9.0 the extension updates itself from GitHub:
-1. When a newer version is on GitHub (it looks every 3 hours, and when the dashboard opens),
-   Overview shows **Version … is available**, the toolbar popup says so, and the toolbar icon
-   shows **↑**. Until someone clicks Update, they keep running the version they have.
-2. Click **Update**. The first time, pick the extension's folder: on `chrome://extensions`,
-   Class Feedback Follow-up shows it as **Loaded from**. Chrome then asks to let the extension
-   edit that folder: allow it. (The extension checks it's really its own folder first.)
-3. It downloads the new files, writes them into the folder, restarts and opens again with
-   **Updated to version …**. Settings, sign-ins and drafts stay.
+1. When a newer version is on GitHub (the extension looks every 3 hours, after every reload, and when
+   the dashboard opens), Overview shows **Version … is available**, the toolbar popup says so, and
+   the toolbar icon shows **↑**. Until someone updates, they keep running the version they have.
+2. Click **Update**. It shows three steps:
+   1. **Open the extension's folder.** **Show me where** opens Chrome's Extensions page, where
+      Class Feedback Follow-up shows the folder next to **Loaded from**: click that path.
+   2. **Double-click “Update Class Feedback Follow-up”** in the folder. A window downloads the
+      latest version from GitHub and copies it in (a git copy runs `git pull` instead). It checks
+      the download is this extension, keeps a backup, and puts the old files back if copying fails.
+      When it says **Done**, press Enter. If Windows asks whether to run it, choose Run.
+   3. **Click Reload.** The extension restarts and opens with **Updated to version …**. Settings,
+      sign-ins and drafts stay.
+3. On a Mac (no updater file), the Update box shows the hand steps: download the ZIP from GitHub,
+   copy its contents over the folder, then Reload.
 
-The folder is remembered (**Settings → About → Update folder**); later Chrome may ask again to
-allow editing it, one click. If your Chrome doesn't allow extensions to write to folders (a
-company policy), **Update by hand** shows the old way: download the ZIP from GitHub, copy its
-contents over the folder, and click the reload icon on `chrome://extensions`.
+Why not inside the extension: version 0.9.0 wrote the new files into its folder itself, and Windows
+Defender took one of them (the Google sign-in code) for a threat and quarantined it, which broke the
+extension. Files the updater downloads with PowerShell, or that git writes, aren't affected. Since
+0.9.2 the Google code is also split into smaller files, which Defender accepts either way.
 
 **Requiring an update.** To stop older copies from running (say a change the old version would
 get wrong), put the version in the team sheet's **Settings** tab, `min_version` (e.g. `0.9.0`).

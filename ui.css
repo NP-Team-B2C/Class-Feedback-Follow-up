@@ -470,7 +470,9 @@ textarea.input.pd-names { min-height: 96px; }
 .update-progress { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-size: 13.5px; color: var(--text-2); }
 .update-progress[hidden] { display: none; }
 .update-steps { padding-left: 20px; }
-.update-steps li + li { margin-top: 6px; }
+.update-steps li + li { margin-top: 10px; }
+.update-steps { margin: 0 0 18px; line-height: 1.45; }
+.update-steps .hint { margin-top: 3px; }
 
 /* ---------- Decisions ---------- */
 .decision + .decision { margin-top: 14px; }

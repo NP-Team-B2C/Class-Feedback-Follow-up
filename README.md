@@ -164,10 +164,11 @@ the Curriculum Development follow-up; anyone can switch to their own version on 
 ## Updates
 
 New versions are pushed to the repository's `main` branch on GitHub. Each person's extension looks
-there every 3 hours and offers **Update**; clicking it writes the new files into the extension's
-folder (picked once; Chrome asks to allow editing it) and restarts. Until then they keep running the
-version they have, unless the team sheet's `min_version` says it's too old to run. Whoever can push
-to `main` decides what everyone is offered. Details: docs/SETUP.md, "Updating to a new version".
+there every 3 hours (and after every reload) and offers **Update**, which shows three steps: open the
+extension's folder, double-click **Update Class Feedback Follow-up** there (it downloads the new
+version from GitHub and copies it in), and click **Reload**. Until then they keep running the version
+they have, unless the team sheet's `min_version` says it's too old to run. Whoever can push to
+`main` decides what everyone is offered. Details: docs/SETUP.md, "Updating to a new version".
 
 ## Privacy
 
@@ -189,9 +190,10 @@ node tools/make-key.js    # only if the extension ID ever has to change (then re
   - `routing.js`, `claims.js`, `ratings.js` and `schedule.js` are pure functions.
   - `new-topics.js`: new topics (rows to insert into a tab, cohort text, catch-up days, similar names), pure.
   - `renames.js`: renames read from the Change log, and the names that follow them, pure.
-  - `updater.js`: the version on GitHub, downloading one commit's files and writing them into the
-    extension's folder (fetch and the folder are passed in). `ui/update.js` is the Update button.
-  - `google.js` handles sign-in, Sheets and Gmail.
+  - `updater.js`: the version on GitHub and the team's minimum version. `ui/update.js` is the
+    Update button; the updating itself is `Update Class Feedback Follow-up.cmd` → `tools/update.ps1`.
+  - `google.js` re-exports `google-auth.js` (sign-in), `google-request.js` (one API call),
+    `google-sheets.js` and `gmail.js`.
   - `sites.js` calls Metabase and Uplevel with the browser's logins.
 - `background.js`: schedule and runs. `dashboard.*` is the app shell and controller, `ui/page-*.js` are its pages, `ui/kit.js` is the small UI kit (templating, icons, dialogs, toasts), `ui.css` the design system (light and dark). `popup.*` is the toolbar popup.
 - `seed/topics.json`: the topic list per tab (`sections`, plus `alsoMatches`, `retired`, `renamedSections` and `notes` used when updating an existing sheet; see `lib/topic-sync.js`). `seed/PLACEMENT_NOTES.md` says how it was made.

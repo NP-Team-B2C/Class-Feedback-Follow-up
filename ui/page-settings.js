@@ -234,7 +234,7 @@ export function render(ctx) {
 
         <div class="group-title">About</div>
         <div class="group">
-            ${versionRows(ctx, ctx.state.updateFolderChosen)}
+            ${versionRows(ctx)}
             <div class="row"><div class="row-icon hue-blue">${icon('info', 'sm')}</div>
                 <div class="row-main"><div class="row-title">Help</div><div class="row-sub">The guide explains how topics, runs, follow-ups and updates work. For anything else, ask whoever shared the extension with you.</div></div>
                 <a class="btn sm" href="${GUIDE_URL}" target="_blank" rel="noopener">${icon('external', 'xs')} Open the guide</a></div>
