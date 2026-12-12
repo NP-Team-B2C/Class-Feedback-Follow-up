@@ -27,7 +27,18 @@ async function setProgress(text) {
  * Run once. trigger: 'schedule' | 'manual'. range: the dates a person chose for a manual run
  * ({days} or {from, to}); without it, the team's lookback. Returns the summary.
  */
-async function doRun(trigger, range = null) {
+// Claimed before anything is awaited, so two quick Run now clicks (or a click during a scheduled
+// start) can't both start; the storage lock below covers the service worker restarting.
+let claimed = false;
+async function exclusive(fn) {
+    if (claimed) return { error: 'A run is already in progress.' };
+    claimed = true;
+    try { return await fn(); } finally { claimed = false; }
+}
+
+const doRun = (trigger, range = null) => exclusive(() => runNow(trigger, range));
+
+async function runNow(trigger, range = null) {
     const { running } = await chrome.storage.session.get('running');
     if (running && Date.now() - running < LOCK_MAX_MS) return { error: 'A run is already in progress.' };
     await chrome.storage.session.set({ running: Date.now(), progress: 'Starting', stopRequested: false });
@@ -87,7 +98,9 @@ async function followUpList() {
 }
 
 /** Follow up now with the learners ticked on the Follow-ups page (by hand: no waiting for the days). */
-async function followUpNow(keys) {
+const followUpNow = (keys) => exclusive(() => followUpNowLocked(keys));
+
+async function followUpNowLocked(keys) {
     const { running } = await chrome.storage.session.get('running');
     if (running && Date.now() - running < LOCK_MAX_MS) return { error: 'A run is already in progress. Try again when it finishes.' };
     const me = await currentAccount();

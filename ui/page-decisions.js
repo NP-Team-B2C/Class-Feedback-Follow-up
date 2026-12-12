@@ -1,5 +1,5 @@
 import { normKey } from '../lib/text.js';
-import { html, icon, person, nobody, openLayer, relative, plural, nameOf, dateShort } from './kit.js';
+import { html, icon, person, nobody, openLayer, relative, plural, nameOf, dateShort, helpLink } from './kit.js';
 import { needsSetup } from './page-overview.js';
 
 /** "ML SwitchUp Sep (12), ML IP Oct (3)" → [{name, n}] */
@@ -29,8 +29,9 @@ export function render(ctx) {
     const decided = ctx.state.model.decisions.list.filter((d) => d.tab && !pending.includes(d)).slice(-40).reverse();
     return html`<div class="page" style="max-width:900px">
         <header class="page-head"><div>
-            <h1 class="title">Decisions</h1>
-            <p class="subtitle">When a topic is taught in more than one program, each learner goes to the Sender of their own program, from the Cohorts tab in the team sheet. A class session shows up here only when that doesn't settle it, for instance a cohort that isn't listed there. A pick covers that one session; anyone can make it.</p>
+            <h1 class="title">Decisions${helpLink('#how-it-decides-who-emails-whom')}</h1>
+            <p class="subtitle">Class sessions whose program the extension couldn't tell from the learners' cohorts. Pick one, and its low ratings go to that program's Sender.</p>
+            <details class="how"><summary>How this works</summary><p class="small muted">When a topic is taught in more than one program, each learner normally goes to the Sender of their own program, using the cohort rules in the team sheet. A session shows up here only when that doesn't settle it, for instance a cohort with no rule. A pick covers that one session, and anyone can make it.</p></details>
         </div></header>
 
         ${mineFirst.length ? mineFirst.map((d) => {
@@ -45,7 +46,7 @@ export function render(ctx) {
                 <div class="small muted">${d.date ? `Session on ${dateShort(d.date)}` : 'Every session of this class'}</div>
                 ${d.tab ? html`<div class="small muted" style="margin-top:4px">Was assigned to ${d.tab}. The topic list has changed since, so that no longer says who gets these ratings.</div>` : ''}
                 ${cs.length ? html`<div class="row-flex small muted" style="margin:6px 0 4px">Learners came from
-                    ${cs.map((c) => html`<span class="pill">${c.name}${c.n != null ? html`<span class="faint">· ${c.n}</span>` : ''}</span>`)}</div>` : ''}
+                    ${cs.map((c) => html`<span class="pill">${c.name}${c.n != null ? html`<span class="faint">· ${plural(c.n, 'learner')}</span>` : ''}</span>`)}</div>` : ''}
                 <div class="label" style="margin-top:14px">Which program is this session part of?</div>
                 ${choiceButtons(ctx, d, '')}
             </article>`;
@@ -70,7 +71,13 @@ export function render(ctx) {
 
 export function actions(ctx) {
     return {
-        decide: (el) => ctx.ops.decide(el.dataset.class, el.dataset.date || '', el.dataset.tab),
+        decide: async (el) => {
+            // One pick at a time: the others wait while it's written to the team sheet
+            const card = el.closest('.choices');
+            const others = card ? [...card.querySelectorAll('.choice')].filter((b) => b !== el) : [];
+            others.forEach((b) => { b.disabled = true; });
+            try { await ctx.ops.decide(el.dataset.class, el.dataset.date || '', el.dataset.tab, el); } finally { others.forEach((b) => { if (b.isConnected) b.disabled = false; }); }
+        },
         'change-decision': (el) => {
             const d = ctx.state.model.decisions.list.find((x) => x.className === el.dataset.class && (x.date || '') === (el.dataset.date || ''));
             if (!d) return;

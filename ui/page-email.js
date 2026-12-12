@@ -2,7 +2,7 @@ import { DEFAULT_SETTINGS, PLACEHOLDERS, FOLLOW_UP_PLACEHOLDERS, QUESTIONS, MAX_
 import { checkTemplate, fillTemplate } from '../lib/template.js';
 import { lowAreaQuestions } from '../lib/ratings.js';
 import { checkFollowUpTemplate, followUpBody, replySubject, followUpPrefs } from '../lib/followups.js';
-import { html, mount, icon, avatar, nameOf, toggle, toast, segmented } from './kit.js';
+import { html, mount, icon, avatar, nameOf, toggle, toast, segmented, confirmDiscard, helpLink } from './kit.js';
 
 // The sample learner rated content relevance and interactivity low
 const [RELEVANCE, , , INTERACTIVE] = Object.keys(QUESTIONS);
@@ -20,6 +20,15 @@ const HELP = {
 };
 
 const team = (ctx) => (ctx.state.model ? ctx.state.model.settings : DEFAULT_SETTINGS);
+const phList = (keys) => html`<details class="ph-help"><summary>What each placeholder becomes</summary>
+    <dl>${keys.map((k) => html`<dt>{${k}}</dt><dd>${HELP[k] || k}</dd>`)}</dl></details>`;
+/** Save, and whether there's anything unsaved */
+const saveRow = (ctx, useOwn, resetLabel = 'Use the team version again') => html`<div class="row-flex">
+    <button class="btn primary" data-action="save-email" ${ctx.state.emailDirty ? '' : 'disabled'}>Save</button>
+    <span class="dirty-note" id="em-dirty" ${ctx.state.emailDirty ? '' : 'hidden'}>Unsaved changes</span>
+    ${useOwn ? html`<button class="btn quiet" data-action="reset-email">${resetLabel}</button>` : ''}
+    <span class="error-text" id="em-err"></span>
+</div>`;
 const $ = (id) => document.getElementById(id);
 let lastField = null;
 
@@ -46,7 +55,7 @@ function firstEmail(ctx) {
     return html`
         <div class="row-flex" style="justify-content:space-between">
             <div><div class="label">Use my own version</div>
-                <div class="hint">Off: everyone's team version from the sheet's Settings tab.</div></div>
+                <div class="hint">Off: the team's version, the same for everyone. Your own version is kept when you switch it off.</div></div>
             ${toggle('use-own', useOwn)}
         </div>
         <div class="field">
@@ -59,13 +68,10 @@ function firstEmail(ctx) {
             <div class="placeholders" aria-label="Insert a placeholder">
                 ${PLACEHOLDERS.map((k) => html`<button type="button" data-action="insert-ph" data-ph="${k}" title="${HELP[k] || k}" ${useOwn ? '' : 'disabled'}>{${k}}</button>`)}
             </div>
+            ${phList(PLACEHOLDERS)}
         </div>
         ${signOff(ctx)}
-        <div class="row-flex">
-            <button class="btn primary" data-action="save-email">Save</button>
-            ${useOwn ? html`<button class="btn quiet" data-action="reset-email">Use the team version again</button>` : ''}
-            <span class="error-text" id="em-err"></span>
-        </div>`;
+        ${saveRow(ctx, useOwn)}`;
 }
 
 function followUpEmail(ctx, n) {
@@ -77,7 +83,7 @@ function followUpEmail(ctx, n) {
         <div class="hint" style="margin-top:-4px">Goes as a reply in the learner's thread when they haven't answered${n > 1 ? ` follow-up ${n - 1}` : ' the first email'}. ${n > followUpPrefs(p).count ? html`<b>Not used now:</b> you send up to ${followUpPrefs(p).count} (Settings → Follow-ups).` : ''}</div>
         <div class="row-flex" style="justify-content:space-between">
             <div><div class="label">Use my own version</div>
-                <div class="hint">Off: everyone's team version (followup_${n}_body in the sheet's Settings tab).</div></div>
+                <div class="hint">Off: the team's version, the same for everyone. Your own version is kept when you switch it off.</div></div>
             ${toggle('use-own-fu', useOwn)}
         </div>
         <div class="field">
@@ -92,13 +98,10 @@ function followUpEmail(ctx, n) {
                 ${FOLLOW_UP_PLACEHOLDERS.map((k) => html`<button type="button" data-action="insert-ph" data-ph="${k}" title="${HELP[k] || k}" ${useOwn ? '' : 'disabled'}>{${k}}</button>`)}
             </div>
             <div class="hint">{low_areas} and {low_area_questions} aren't available in follow-ups.</div>
+            ${phList(FOLLOW_UP_PLACEHOLDERS)}
         </div>
         ${signOff(ctx)}
-        <div class="row-flex">
-            <button class="btn primary" data-action="save-email">Save</button>
-            ${useOwn ? html`<button class="btn quiet" data-action="reset-email">Use the team version again</button>` : ''}
-            <span class="error-text" id="em-err"></span>
-        </div>`;
+        ${saveRow(ctx, useOwn)}`;
 }
 
 const signOff = (ctx) => html`<div class="field">
@@ -111,7 +114,7 @@ export function render(ctx) {
     const current = tabOf(ctx);
     return html`<div class="page">
         <header class="page-head"><div>
-            <h1 class="title">Email</h1>
+            <h1 class="title">Email${helpLink('#customising')}</h1>
             <p class="subtitle">What learners receive. Placeholders like {first_name} are filled in for each learner.</p>
         </div></header>
         ${tabs(ctx, current)}
@@ -155,25 +158,55 @@ export function actions(ctx) {
         if (body == null) delete all[num]; else all[num] = body;
         await ctx.ops.savePersonal({ followUpTemplates: all });
     };
+    const markDirty = () => {
+        ctx.state.emailDirty = true;
+        const save = document.querySelector('[data-action="save-email"]');
+        if (save) save.disabled = false;
+        const note = $('em-dirty');
+        if (note) note.hidden = false;
+    };
+    const clean = () => { ctx.state.emailDirty = false; };
     return {
-        'seg:email-tab': (value) => { ctx.state.emailTab = value; lastField = null; ctx.render(); },
-        'input:email-field': () => preview(ctx),
+        'seg:email-tab': async (value) => {
+            if (String(value) === String(ctx.state.emailTab)) return;
+            if (ctx.state.emailDirty && !(await confirmDiscard())) return;
+            clean();
+            ctx.state.emailTab = value;
+            lastField = null;
+            ctx.render();
+        },
+        'input:email-field': () => { markDirty(); preview(ctx); },
         'change:use-own': async (el) => {
             const p = ctx.state.personal;
+            if (ctx.state.emailDirty && !(await confirmDiscard())) { ctx.render(); return; }
+            clean();
             if (el.checked) {
+                // Back to the version kept when it was switched off, else start from the team's
                 const t = team(ctx);
-                await ctx.ops.savePersonal({ template: { subject: (p.template && p.template.subject) || t.subject, body: (p.template && p.template.body) || t.body } });
-                toast('Using your own version');
+                const kept = p.keptTemplate && p.keptTemplate.subject ? p.keptTemplate : null;
+                await ctx.ops.savePersonal({ template: kept || { subject: (p.template && p.template.subject) || t.subject, body: (p.template && p.template.body) || t.body } });
+                toast(kept ? 'Using your own version again' : 'Using your own version');
             } else {
-                await ctx.ops.savePersonal({ template: null });
-                toast('Using the team version');
+                await ctx.ops.savePersonal({ template: null, keptTemplate: p.template || p.keptTemplate || null });
+                toast('Using the team version. Your own version is kept: switch it back on to use it.');
             }
             ctx.render();
         },
         'change:use-own-fu': async (el) => {
             const num = n();
-            await saveFollowUp(num, el.checked ? followUpBody(num, ctx.state.personal, team(ctx)) : null);
-            toast(el.checked ? 'Using your own version' : 'Using the team version');
+            const p = ctx.state.personal;
+            if (ctx.state.emailDirty && !(await confirmDiscard())) { ctx.render(); return; }
+            clean();
+            const kept = { ...(p.keptFollowUps || {}) };
+            if (el.checked) {
+                await saveFollowUp(num, kept[num] || followUpBody(num, p, team(ctx)));
+                toast('Using your own version');
+            } else {
+                const own = p.followUpTemplates && p.followUpTemplates[num];
+                if (own) { kept[num] = own; await ctx.ops.savePersonal({ keptFollowUps: kept }); }
+                await saveFollowUp(num, null);
+                toast('Using the team version. Your own version is kept: switch it back on to use it.');
+            }
             ctx.render();
         },
         'insert-ph': (el) => {
@@ -183,6 +216,7 @@ export function actions(ctx) {
             const end = active.selectionEnd ?? start;
             active.setRangeText(text, start, end, 'end');
             active.focus();
+            markDirty();
             preview(ctx);
         },
         'save-email': async () => {
@@ -198,6 +232,8 @@ export function actions(ctx) {
                     await saveFollowUp(num, body);
                 }
                 await ctx.ops.savePersonal({ senderName });
+                clean();
+                ctx.render();
                 toast(`Follow-up ${num} saved`);
                 return;
             }
@@ -209,14 +245,24 @@ export function actions(ctx) {
                 if (!subject || !body.trim()) throw new Error('The subject and message both need some text.');
             }
             await ctx.ops.savePersonal({ senderName, template: useOwn ? { subject, body } : null });
+            clean();
+            ctx.render();
             toast('Email saved');
         },
         'reset-email': async () => {
             const num = n();
-            if (num === 'first') await ctx.ops.savePersonal({ template: null });
-            else await saveFollowUp(num, null);
+            const p = ctx.state.personal;
+            if (ctx.state.emailDirty && !(await confirmDiscard())) return;
+            clean();
+            // Kept, so switching "Use my own version" back on brings it back
+            if (num === 'first') await ctx.ops.savePersonal({ template: null, keptTemplate: p.template || p.keptTemplate || null });
+            else {
+                const own = p.followUpTemplates && p.followUpTemplates[num];
+                if (own) await ctx.ops.savePersonal({ keptFollowUps: { ...(p.keptFollowUps || {}), [num]: own } });
+                await saveFollowUp(num, null);
+            }
             ctx.render();
-            toast('Using the team version');
+            toast('Using the team version. Your own version is kept: switch it back on to use it.');
         },
     };
 }

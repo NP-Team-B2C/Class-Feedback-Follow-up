@@ -1,6 +1,6 @@
 import { UPLEVEL_URL } from '../lib/config.js';
-import { html, icon, avatar, nameOf, whenShort, dateShort, relative, plural } from './kit.js';
-import { needsSetup } from './page-overview.js';
+import { html, icon, avatar, nameOf, whenShort, dateShort, relative, plural, helpLink } from './kit.js';
+import { needsSetup, fixFor } from './page-overview.js';
 
 const pretty = (v) => (v && String(v).split(/[\s,;]+/).filter(Boolean).every((x) => /@/.test(x)) ? String(v).split(/[\s,;]+/).filter(Boolean).map(nameOf).join(', ') : v);
 const studentLink = (id) => html`<a href="${UPLEVEL_URL}/update_student/${encodeURIComponent(id)}/" target="_blank">student ${id}</a>`;
@@ -24,6 +24,7 @@ function runSummary(r) {
 function runDetail(r) {
     const list = (items, fmt) => html`<ul>${items.map((x) => html`<li>${fmt(x)}</li>`)}</ul>`;
     const parts = [];
+    if (r.error) parts.push(html`<h4>What to do</h4><div class="small">${fixFor(r.error, true)}</div>`);
     if (r.from) parts.push(html`<div class="small muted" style="margin-top:4px">Classes from ${dateShort(r.from)} to ${dateShort(r.to)}${r.chosenDates ? ' (dates you chose)' : ''} · ${r.mode === 'send' ? 'sending' : 'drafts'} · ${r.ratings ?? 0} ratings read${r.byCohort ? ` · ${plural(r.byCohort, 'low rating')} matched to the learner's program by cohort` : ''}</div>`);
     if (r.drafted.length) parts.push(html`<h4>${r.mode === 'send' ? 'Sent' : 'Drafted'}</h4>${list(r.drafted, (d) => html`${d.className} <span class="faint">· ${dateShort(d.date)} · </span>${studentLink(d.studentId)}${d.cc ? html`<span class="faint"> · ${d.cc} CC</span>` : ''}`)}`);
     const f = r.followUps;
@@ -32,8 +33,8 @@ function runDetail(r) {
     if (r.failed.length) parts.push(html`<h4>Failed, tried again next run</h4>${list(r.failed, (d) => html`${d.className} · ${studentLink(d.studentId)} <span class="faint">· ${d.reason}</span>`)}`);
     if (r.skipped.length) parts.push(html`<h4>Skipped</h4>${list(r.skipped, (d) => html`${d.className} · ${studentLink(d.studentId)} <span class="faint">· ${d.reason}</span>`)}`);
     if (r.noSender && r.noSender.length) parts.push(html`<h4>Low ratings on topics with no Sender</h4>${list(r.noSender, (d) => html`${d.topic} <span class="faint">· ${d.tab}</span>`)}`);
-    if (r.unplacedLow && r.unplacedLow.length) parts.push(html`<h4>Low ratings on topics not in any tab (nobody was emailed)</h4>${list(r.unplacedLow, (u) => html`${u.topic} <span class="faint">· ${plural(u.learners, 'low rating')}</span>`)}`);
-    if (r.unplacedAdded && r.unplacedAdded.length) parts.push(html`<h4>New topics not in any tab</h4>${list(r.unplacedAdded, (t) => t)}`);
+    if (r.unplacedLow && r.unplacedLow.length) parts.push(html`<h4>Low ratings on topics in no program (nobody was emailed)</h4>${list(r.unplacedLow, (u) => html`${u.topic} <span class="faint">· ${plural(u.learners, 'low rating')}</span>`)}`);
+    if (r.unplacedAdded && r.unplacedAdded.length) parts.push(html`<h4>New topics in no program</h4>${list(r.unplacedAdded, (t) => t)}`);
     if (r.catchUpDays) parts.push(html`<h4>Newly placed topics</h4><div class="small muted">Also read ${plural(r.catchUpDays, 'earlier day')} for topics placed after they had low ratings (classes up to 30 days old).</div>`);
     if (r.notEmailed) parts.push(html`<h4>Topics marked No emails</h4><div class="small muted">${plural(r.notEmailed, 'low rating')} on them, nobody emailed, as the team chose.</div>`);
     if (r.problems && r.problems.length) parts.push(html`<h4>Problems noticed</h4>${list(r.problems, (p) => p)}`);
@@ -53,7 +54,7 @@ export function render(ctx) {
     const edits = s.model.changes.filter((c) => c.who && c.who !== me).slice(-60).reverse();
     return html`<div class="page" style="max-width:900px">
         <header class="page-head"><div>
-            <h1 class="title">Activity</h1>
+            <h1 class="title">Activity${helpLink('#how-it-decides-who-emails-whom')}</h1>
             <p class="subtitle">What changed on your topics, what each run did, and what the team edited.</p>
         </div>
         <button class="btn" data-action="refresh">${icon('refresh', 'sm')} Refresh</button></header>
@@ -76,7 +77,8 @@ export function render(ctx) {
         <section class="card flush">
             ${runs.length ? html`<div class="list">${runs.map((r) => {
                 const open = s.activity.open === r.at;
-                const kind = r.error ? 'bad' : r.failed.length || r.stopped ? 'warn' : 'good';
+                const fu = r.followUps || {};
+                const kind = r.error ? 'bad' : r.failed.length || (fu.failed && fu.failed.length) || fu.error || r.stopped ? 'warn' : 'good';
                 return html`<div>
                     <div class="row click" data-action="toggle-run" data-at="${r.at}" tabindex="0" role="button" aria-expanded="${open}">
                         <div class="row-icon ${kind}">${icon(r.error ? 'alert' : r.mode === 'send' ? 'send' : 'inbox', 'sm')}</div>

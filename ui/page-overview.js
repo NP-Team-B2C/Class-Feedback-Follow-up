@@ -3,7 +3,7 @@ import { slotsOf, describeSlots } from '../lib/schedule.js';
 import { PERIODS, periodDates, periodTotals, lastRunTotals, topicOptions, peopleIn } from '../lib/stats.js';
 import { istToday } from '../lib/text.js';
 import { PLACE_SEP } from '../lib/routing.js';
-import { html, icon, whenLong, whenShort, dateShort, relative, greeting, firstWord, nameOf, plural, tabHue } from './kit.js';
+import { html, icon, whenLong, whenShort, dateShort, relative, greeting, firstWord, nameOf, plural, tabHue, helpLink } from './kit.js';
 import { NEW_TAB, hasLow } from './page-new-topics.js';
 import { updateBanner } from './update.js';
 
@@ -81,7 +81,7 @@ function filterBar(ctx) {
     const known = !f.topic || groups.some((g) => g.tab === f.topic || g.topics.some((t) => `${g.tab}${PLACE_SEP}${t}` === f.topic));
     return html`<div class="filter-bar">
         <select class="input sm" data-change="ov-period" aria-label="Period">
-            ${PERIODS.map((p) => opt(p.value, p.label, f.period, p.value === 'last' && f.person !== 'me'))}
+            ${PERIODS.map((p) => opt(p.value, p.value === 'last' && f.person !== 'me' ? 'Last run (only for Me)' : p.label, f.period, p.value === 'last' && f.person !== 'me'))}
         </select>
         ${f.period === 'dates' ? html`
             <input class="input sm" type="date" data-change="ov-from" value="${f.from}" max="${today}" aria-label="From">
@@ -91,7 +91,7 @@ function filterBar(ctx) {
             ${opt('', 'All topics', f.topic)}
             ${known ? '' : opt(f.topic, f.topic, f.topic)}
             ${groups.sort((a, b) => a.tab.localeCompare(b.tab)).map((g) => html`<optgroup label="${g.tab}">
-                ${opt(g.tab, `${g.tab} (whole tab)`, f.topic)}
+                ${opt(g.tab, `${g.tab} (whole program)`, f.topic)}
                 ${g.topics.sort((a, b) => a.localeCompare(b)).map((t) => opt(`${g.tab}${PLACE_SEP}${t}`, t, f.topic))}
             </optgroup>`)}
         </select>
@@ -121,7 +121,7 @@ function periodNumbers(ctx) {
         <div class="stats">
             ${stat('Emails', t.emails, `drafted or sent ${who}${where}`, 'hue-blue', 'inbox')}
             ${stat('Follow-ups', t.followUps, `drafted or sent ${who}${where}`, 'hue-indigo', 'reply')}
-            ${stat('Skipped', t.skipped, t.skipped ? 'no email found on Uplevel' : 'nothing skipped', 'hue-graphite', 'skip')}
+            ${stat('Skipped', t.skipped, t.skipped ? 'no email on Uplevel, or Uplevel didn’t answer' : 'nothing skipped', 'hue-graphite', 'skip')}
             ${stat('Failed', t.failed, t.failed ? 'tried again on later runs' : 'no failures', t.failed ? 'hue-pink' : 'hue-green', t.failed ? 'alert' : 'checkCircle', t.failed ? 'bad' : '')}
         </div>`;
 }
@@ -131,11 +131,19 @@ export function numbers(ctx) {
     return ctx.state.overviewFilter.period === 'last' ? lastRun(ctx.state.status.lastRun, ctx) : periodNumbers(ctx);
 }
 
-function fixFor(error) {
-    if (/metabase/i.test(error)) return html`<a class="btn sm" href="${METABASE_URL}" target="_blank" style="margin-top:10px">${icon('external', 'xs')} Open Metabase to sign in</a>`;
-    if (/uplevel/i.test(error)) return html`<a class="btn sm" href="${UPLEVEL_URL}" target="_blank" style="margin-top:10px">${icon('external', 'xs')} Open Uplevel to sign in</a>`;
-    if (/google|connect/i.test(error)) return html`<a class="btn sm" href="#settings" style="margin-top:10px">Open Settings</a>`;
-    return '';
+/** What to do about a run's error: a button for the usual fixes, else who to ask. text: also say it in words */
+export function fixFor(error, text = false) {
+    const e = String(error || '');
+    const say = (words, button = '') => html`${text ? html`<div>${words}</div>` : ''}${button}`;
+    const btn = (href, label, ext = true) => html`<a class="btn sm" href="${href}" ${ext ? html`target="_blank" rel="noopener"` : ''} style="margin-top:10px">${ext ? icon('external', 'xs') : ''} ${label}</a>`;
+    if (/sign in to metabase|metabase.*(sign|log) ?in/i.test(e)) return say('Sign in to Metabase in this Chrome, then click Run now again.', btn(METABASE_URL, 'Open Metabase to sign in'));
+    if (/sign in to uplevel|uplevel.*(sign|log) ?in|uplevel lookup failed/i.test(e)) return say('Sign in to Uplevel in this Chrome, then click Run now again.', btn(UPLEVEL_URL, 'Open Uplevel to sign in'));
+    if (/placeholder/i.test(e)) return say('Your email uses a placeholder the extension doesn’t know. Fix it on the Email page.', btn('#email', 'Open the Email page', false));
+    if (/needs version|update needed/i.test(e)) return say('Update the extension, then run again.', html`<button class="btn sm primary" data-action="update" style="margin-top:10px">Update</button>`);
+    if (/google|connect|reconnect/i.test(e)) return say('Reconnect your Google account in Settings, then run again.', btn('#settings', 'Open Settings', false));
+    if (/column|metabase question/i.test(e)) return say('The ratings question in Metabase has changed. Ask whoever looks after the team sheet to check the metabase_question setting.');
+    if (/already in progress/i.test(e)) return say('Another run is still going. Wait for it to finish.');
+    return say('Click Run now to try again. If it keeps happening, send this message to whoever shared the extension with you.');
 }
 
 export function lastRun(r, ctx) {
@@ -149,7 +157,7 @@ export function lastRun(r, ctx) {
     if (r.error) {
         return html`<div class="stats-head"><div class="section-label">Last run · ${when}</div>${bar}</div>
             <div class="banner bad"><div class="row-icon bad">${icon('alert')}</div>
-            <div><div class="banner-title">The run stopped before finishing</div><div class="banner-text">${r.error}</div>${fixFor(r.error)}</div></div>`;
+            <div><div class="banner-title">The run stopped before finishing</div><div class="banner-text">${r.error}</div><div class="banner-text fix-text">${fixFor(r.error, true)}</div></div></div>`;
     }
     const sent = r.mode === 'send';
     const f = r.followUps;
@@ -158,7 +166,7 @@ export function lastRun(r, ctx) {
         <div class="stats">
             ${stat('Low ratings found', t.low, t.low == null ? 'not recorded per topic in this run' : topicText(topic), 'hue-orange', 'star')}
             ${stat(sent ? 'Emails sent' : 'Drafts created', t.drafted, topic ? topicText(topic) : r.alreadyDone ? `${r.alreadyDone} were already done` : 'for your topics', 'hue-blue', sent ? 'send' : 'inbox')}
-            ${stat('Skipped', t.skipped, t.skipped ? 'no email found on Uplevel' : 'nothing skipped', 'hue-graphite', 'skip')}
+            ${stat('Skipped', t.skipped, !t.skipped ? 'nothing skipped' : (r.skipped || []).some((x) => /^Uplevel lookup failed/i.test(x.reason || '')) ? 'Uplevel didn’t answer: sign in to Uplevel' : 'no email found on Uplevel', 'hue-graphite', 'skip')}
             ${stat('Failed', t.failed, t.failed ? 'tried again next run' : 'no failures', t.failed ? 'hue-pink' : 'hue-green', t.failed ? 'alert' : 'checkCircle', t.failed ? 'bad' : '')}
         </div>
         ${f ? html`<a class="row click card-row" href="#followups" data-go="followups">
@@ -186,6 +194,9 @@ function attentionItems(ctx) {
         items.push({ icon: 'userPlus', kind: 'warn', title: `${plural(r.noSender.length, 'topic')} had low ratings but no Sender`, sub: names, go: 'topics', filter: 'open' });
     }
     if (r && !r.error && r.failed && r.failed.length) items.push({ icon: 'alert', kind: 'bad', title: `${plural(r.failed.length, 'email')} failed in the last run`, sub: 'They are tried again on the next run', go: 'activity' });
+    const fu = ctx.state.followups.data;
+    const due = fu ? (fu.list || []).filter((x) => x.status === 'due').length : (ctx.state.followupsDue ? ctx.state.followupsDue.count : 0);
+    if (due) items.push({ icon: 'reply', kind: 'hue-indigo', title: `${plural(due, 'follow-up')} due`, sub: fu || !ctx.state.followupsDue ? 'Learners who haven’t replied yet' : `As of ${relative(ctx.state.followupsDue.at)}. Open Follow-ups to check again`, go: 'followups' });
     if (d.diffs.length) items.push({ icon: 'users', kind: 'hue-teal', title: `Your topics changed (${d.diffs.length})`, sub: 'Someone updated a Sender or CC', go: 'activity' });
     if (d.updates.tabs.length && !d.updatesDismissed) items.push({ icon: 'sparkle', kind: 'hue-violet', title: 'New topics from the latest KYPs', sub: `${plural(d.updates.added + d.updates.linked + d.updates.retired, 'topic')} to add, rename or move in the team sheet`, go: 'topics' });
     if (d.unplaced.length) {
@@ -245,12 +256,34 @@ function myTopics(ctx) {
                 <div class="row-sub">${[t.sender ? `Sender for ${t.sender}` : '', t.cc ? `CC on ${t.cc}` : ''].filter(Boolean).join(' · ')}</div></div>
                 ${icon('chevron', 'chev sm')}
             </a>`)}
-            ${tabs.length > 7 ? html`<a class="row click muted small" href="#topics">and ${tabs.length - 7} more tabs</a>` : ''}
+            ${tabs.length > 7 ? html`<a class="row click muted small" href="#topics">and ${tabs.length - 7} more programs</a>` : ''}
         </div>
     </section>`;
 }
 
 // ---------- Onboarding ----------
+
+/** After Google and the team sheet: a small card until Metabase/Uplevel are known to work and there are topics */
+function finishSetup(ctx) {
+    const s = ctx.state;
+    const r = s.status.lastRun;
+    const ranFine = !!(r && !r.error && r.drafted && r.drafted.length);
+    const sitesOk = ranFine || (s.sites.metabase === 'ok' && s.sites.uplevel === 'ok');
+    const topicsOk = Object.keys(ctx.d.roles).length > 0;
+    if (sitesOk && topicsOk) return '';
+    const checked = s.sites.metabase !== null;
+    return html`<section class="card flush" style="margin-bottom:20px">
+        <div class="card-head pad"><h2 class="card-title">Finish setup</h2></div>
+        <div class="list steps">
+            ${sitesOk ? '' : html`<div class="row"><div class="num">1</div>
+                <div class="row-main"><div class="row-title">Check Metabase and Uplevel</div>
+                    <div class="row-sub">${checked ? `Metabase: ${s.sites.metabase === 'ok' ? 'signed in' : 'not signed in'} · Uplevel: ${s.sites.uplevel === 'ok' ? 'signed in' : 'not signed in'}` : 'Runs read Metabase and Uplevel with your sign-ins in this Chrome'}</div></div>
+                <button class="btn" data-action="check-sites">${icon('refresh', 'sm')} Check</button></div>`}
+            ${topicsOk ? '' : html`<div class="row"><div class="num">${sitesOk ? 1 : 2}</div>
+                <div class="row-main"><div class="row-title">Choose your topics</div><div class="row-sub">Become the Sender for your topics, and add co-owners in CC</div></div>
+                <a class="btn primary" href="#topics">Choose topics</a></div>`}
+        </div></section>`;
+}
 
 function onboarding(ctx) {
     const s = ctx.state;
@@ -295,10 +328,11 @@ export function render(ctx) {
     const first = firstWord(s.me.name) || nameOf(s.me.email).split(' ')[0];
     return html`<div class="page">
         <header class="page-head"><div>
-            <h1 class="title">${greeting()}, ${first}</h1>
+            <h1 class="title">${greeting()}, ${first}${helpLink('docs/SETUP.md#c-install-and-connect-everyone', 'How to set up and use the extension')}</h1>
             <p class="subtitle">Here's where your follow-ups with learners stand.</p>
         </div></header>
         ${updateBanner(ctx)}
+        ${finishSetup(ctx)}
         <div id="live-run">${runBlock(ctx)}</div>
         ${numbers(ctx)}
         <div class="grid-2" style="margin-top:24px">${attention(ctx)}${myTopics(ctx)}</div>

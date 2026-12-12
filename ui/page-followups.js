@@ -2,7 +2,7 @@
 import { UPLEVEL_URL, FOLLOW_UP_WINDOW_DAYS } from '../lib/config.js';
 import { followUpPrefs } from '../lib/followups.js';
 import { istDate } from '../lib/text.js';
-import { html, icon, dateShort, relative, plural, whenShort } from './kit.js';
+import { html, icon, dateShort, relative, plural, whenShort, helpLink } from './kit.js';
 import { needsSetup } from './page-overview.js';
 
 // The order groups appear in, and how each reads
@@ -44,14 +44,26 @@ function permissionCard() {
     </div></section>`;
 }
 
+/** While Follow up now or a run is going: what it's doing, and Stop (refreshed by the dashboard's poll) */
+export function liveBlock(ctx) {
+    const st = ctx.state.status || {};
+    if (!st.running) return '';
+    return html`<div class="banner info" style="margin-bottom:16px;align-items:center">
+        <div class="spinner"></div>
+        <div style="flex:1"><div class="banner-title">${st.stopping ? 'Stopping…' : 'Working…'}</div><div class="banner-text">${st.progress || 'Starting'}</div></div>
+        ${st.stopping ? '' : html`<button class="btn sm danger" data-action="stop">${icon('x', 'sm')} Stop</button>`}
+    </div>`;
+}
+
 function autoLine(ctx) {
     const p = followUpPrefs(ctx.state.personal);
-    const topics = p.topics === 'all' ? 'all your topics' : plural(p.topics.length, 'chosen tab or topic', 'chosen tabs and topics');
+    const topics = p.topics === 'all' ? 'all your topics' : plural(p.topics.length, 'chosen program or topic', 'chosen programs and topics');
+    const verb = ctx.state.personal.mode === 'send' ? 'sends' : 'drafts';
     return html`<div class="banner ${p.auto ? 'good' : 'plain'}" style="margin-bottom:18px;align-items:center">
         <div class="row-icon ${p.auto ? 'good' : 'gray'}">${icon('reply', 'sm')}</div>
         <div style="flex:1"><div class="banner-title">${p.auto ? 'Automatic follow-ups are on' : 'Automatic follow-ups are off'}</div>
             <div class="banner-text">${p.auto
-                ? `Each run sends up to ${plural(p.count, 'follow-up')}, ${p.days} days after each email, for ${topics}, while there's no reply.`
+                ? `Each run ${verb} up to ${plural(p.count, 'follow-up')}, ${p.days} days after each email, for ${topics}, while there's no reply.`
                 : 'Follow up by hand below, or turn them on in Settings.'}</div></div>
         <a class="btn sm" href="#settings" data-go="settings" data-anchor="followups">${p.auto ? 'Change' : 'Turn on'}</a>
     </div>`;
@@ -62,14 +74,16 @@ export function render(ctx) {
     const s = ctx.state;
     const f = s.followups;
     const head = html`<header class="page-head"><div>
-            <h1 class="title">Follow-ups</h1>
+            <h1 class="title">Follow-ups${helpLink('#follow-ups')}</h1>
             <p class="subtitle">Learners you emailed about classes in the last ${FOLLOW_UP_WINDOW_DAYS} days, and whether they replied.</p>
         </div>
         ${s.gmailRead ? html`<button class="btn" data-action="fu-refresh" ${f.loading ? 'disabled' : ''}>${icon('refresh', 'sm')} Check for replies</button>` : ''}</header>`;
+    const live = html`<div id="fu-live">${liveBlock(ctx)}</div>`;
     if (!s.gmailRead) return html`<div class="page" style="max-width:900px">${head}${autoLine(ctx)}${permissionCard()}</div>`;
     if (!f.data) {
         return html`<div class="page" style="max-width:900px">${head}${autoLine(ctx)}
-            ${f.error ? html`<div class="banner bad"><div class="row-icon bad">${icon('alert')}</div><div><div class="banner-title">Couldn't check Gmail</div><div class="banner-text">${f.error}</div></div></div>`
+            ${f.error ? html`<div class="banner bad"><div class="row-icon bad">${icon('alert')}</div><div style="flex:1"><div class="banner-title">Couldn't check Gmail</div><div class="banner-text">${f.error}</div>
+                <div class="row-flex" style="margin-top:10px"><button class="btn sm" data-action="fu-refresh">${icon('refresh', 'xs')} Try again</button><a class="btn sm quiet" href="#settings" data-go="settings">Check Google in Settings</a></div></div></div>`
             : html`<section class="card"><div class="running" style="justify-content:center;padding:30px"><div class="spinner"></div><div><div class="row-title">Checking your Gmail…</div><div class="small muted">${s.status.progress || 'Reading the feedback threads'}</div></div></div></section>`}
         </div>`;
     }
@@ -81,7 +95,7 @@ export function render(ctx) {
     const selected = shown.filter((x) => f.selected.has(x.key) && CAN_FOLLOW_UP.has(x.status));
     const send = s.personal.mode === 'send';
     const me = ctx.me();
-    return html`<div class="page" style="max-width:900px">${head}${autoLine(ctx)}
+    return html`<div class="page" style="max-width:900px">${head}${live}${autoLine(ctx)}
         ${f.data.error ? html`<div class="banner bad" style="margin-bottom:16px"><div class="row-icon bad">${icon('alert')}</div><div><div class="banner-title">Some learners couldn't be checked</div><div class="banner-text">${f.data.error}</div></div></div>` : ''}
         <div class="row-flex" style="justify-content:space-between;margin-bottom:12px">
             <div class="chips">
@@ -91,8 +105,8 @@ export function render(ctx) {
                 <span class="pill good">${count('replied')} replied</span>
             </div>
             <div class="row-flex">
-                ${tabs.length > 1 ? html`<select class="input" data-change="fu-filter" style="width:auto;height:30px" aria-label="Show tab">
-                    <option value="">All tabs</option>${tabs.map((t) => html`<option value="${t}" ${f.filter === t ? 'selected' : ''}>${t}</option>`)}</select>` : ''}
+                ${tabs.length > 1 ? html`<select class="input" data-change="fu-filter" style="width:auto;height:30px" aria-label="Show program">
+                    <option value="">All programs</option>${tabs.map((t) => html`<option value="${t}" ${f.filter === t ? 'selected' : ''}>${t}</option>`)}</select>` : ''}
                 <span class="faint small">${f.checkedAt ? `Checked ${relative(f.checkedAt)}` : ''}</span>
             </div>
         </div>
@@ -137,7 +151,8 @@ export function actions(ctx) {
     return {
         'fu-allow': (el) => ctx.ops.allowGmailRead(el),
         'fu-refresh': () => ctx.ops.loadFollowUps(true),
-        'change:fu-filter': (el) => { f().filter = el.value; ctx.render(); },
+        // Ticks on learners the filter hides would be acted on unseen: a new filter starts with none
+        'change:fu-filter': (el) => { f().filter = el.value; f().selected.clear(); ctx.render(); },
         'change:fu-select': (el) => {
             if (el.checked) f().selected.add(el.dataset.key); else f().selected.delete(el.dataset.key);
             ctx.render();
@@ -148,7 +163,8 @@ export function actions(ctx) {
         },
         'fu-clear': () => { f().selected.clear(); ctx.render(); },
         'fu-now': (el) => {
-            const keys = (f().data.list || []).filter((x) => f().selected.has(x.key) && CAN_FOLLOW_UP.has(x.status)).map((x) => x.key);
+            // Only the learners shown: never ones hidden by the program filter
+            const keys = (f().data.list || []).filter((x) => (!f().filter || x.tab === f().filter) && f().selected.has(x.key) && CAN_FOLLOW_UP.has(x.status)).map((x) => x.key);
             return ctx.ops.followUpNow(keys, el);
         },
     };

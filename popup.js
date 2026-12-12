@@ -1,7 +1,18 @@
 import { html, mount, icon, whenLong, whenShort, relative, plural } from './ui/kit.js';
 
 const $ = (id) => document.getElementById(id);
-const open = (route) => chrome.tabs.create({ url: chrome.runtime.getURL(`dashboard.html#${route}`) });
+/** Show the dashboard at a page: the tab already open if there is one (one tab, one Update), else a new one */
+async function open(route) {
+    const base = chrome.runtime.getURL('dashboard.html');
+    const url = `${base}#${route}`;
+    const [tab] = await chrome.tabs.query({ url: `${base}*` }).catch(() => []);
+    if (tab) {
+        await chrome.tabs.update(tab.id, { url, active: true });
+        if (tab.windowId != null) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+    } else {
+        await chrome.tabs.create({ url });
+    }
+}
 let confirming = false;
 let last = '';
 
@@ -77,7 +88,7 @@ async function refresh(force) {
 
 document.addEventListener('click', async (e) => {
     const go = e.target.closest('[data-go]');
-    if (go) { open(go.dataset.go); window.close(); return; }
+    if (go) { await open(go.dataset.go); window.close(); return; }
     const b = e.target.closest('[data-x]');
     if (!b) return;
     if (b.dataset.x === 'run' && $('pop').dataset.mode === 'send') { confirming = true; return refresh(true); }

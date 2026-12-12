@@ -1,5 +1,5 @@
 // Small UI kit: safe HTML templating, icons, people chips, dialogs, side sheet, toasts, time.
-import { IST_OFFSET_MS } from '../lib/config.js';
+import { IST_OFFSET_MS, GITHUB_REPO } from '../lib/config.js';
 
 // ---------- HTML ----------
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -126,33 +126,67 @@ export const toggle = (id, checked, labelText = '') => html`<label class="switch
 
 // ---------- Overlays ----------
 const layerRoot = () => document.getElementById('layer') || document.body;
+// Open layers, top last. Only the top one can be used: the page and the layers under it are inert
+// (no clicks, no Tab), and Escape closes only the top one.
+const stack = [];
+function syncInert() {
+    const app = document.querySelector('.app');
+    if (app) app.inert = stack.length > 0;
+    stack.forEach((l, i) => { l.wrap.inert = i < stack.length - 1; });
+}
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !stack.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    stack[stack.length - 1].dismiss();
+}, true);
 
-/** Opens a dialog or side sheet. kind: 'dialog' | 'dialog wide' | 'drawer'. Returns {box, close}. */
-export function openLayer(content, { kind = 'dialog', onClose } = {}) {
+/**
+ * Opens a dialog or side sheet. kind: 'dialog' | 'dialog wide' | 'drawer'. Returns {box, close}.
+ * canClose(): false while it has to stay open (saving, updating): Escape and the backdrop do nothing.
+ * confirmClose(): resolves true to close, e.g. after "Discard your changes?"; asked on Escape and the backdrop.
+ * Focus goes back where it was when the layer closes.
+ */
+export function openLayer(content, { kind = 'dialog', onClose, canClose, confirmClose } = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'layer';
     wrap.innerHTML = `<div class="backdrop"></div><div class="${kind}" role="dialog" aria-modal="true"></div>`;
     const box = wrap.lastElementChild;
     mount(box, content);
+    const before = document.activeElement;
     let closed = false;
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    const entry = {
+        wrap,
+        async dismiss() {
+            if (closed || (canClose && !canClose())) return;
+            if (confirmClose && !(await confirmClose())) return;
+            close();
+        },
+    };
     function close() {
         if (closed) return;
         closed = true;
-        document.removeEventListener('keydown', onKey);
+        const i = stack.indexOf(entry);
+        if (i >= 0) stack.splice(i, 1);
+        syncInert();
         wrap.classList.add('closing');
         setTimeout(() => wrap.remove(), 180);
         if (onClose) onClose();
+        if (before && before.isConnected && typeof before.focus === 'function') setTimeout(() => { if (before.isConnected && !before.closest('[inert]')) before.focus(); }, 0);
     }
-    wrap.firstElementChild.addEventListener('click', close);
-    document.addEventListener('keydown', onKey);
+    wrap.firstElementChild.addEventListener('click', () => entry.dismiss());
     layerRoot().appendChild(wrap);
+    stack.push(entry);
+    syncInert();
     const first = box.querySelector('[autofocus]') || box.querySelector('.btn.primary');
     if (first) setTimeout(() => first.focus(), 40);
     return { box, close };
 }
 
-/** An in-page confirmation (never the browser's own pop-up). Resolves true/false. */
+/**
+ * An in-page confirmation (never the browser's own pop-up). Resolves true/false.
+ * danger: the confirm button is red and Cancel is the one already selected, so Enter doesn't confirm.
+ */
 export function confirmDialog({ title, message, confirm = 'Continue', cancel = 'Cancel', danger = false }) {
     return new Promise((resolve) => {
         let answered = false;
@@ -161,8 +195,8 @@ export function confirmDialog({ title, message, confirm = 'Continue', cancel = '
             <h2 class="dialog-title">${title}</h2>
             ${message ? html`<p class="dialog-text">${message}</p>` : ''}
             <div class="dialog-actions">
-                <button class="btn" data-x="no">${cancel}</button>
-                <button class="btn ${danger ? 'danger-fill' : 'primary'}" data-x="yes" autofocus>${confirm}</button>
+                <button class="btn" data-x="no" ${raw(danger ? 'autofocus' : '')}>${cancel}</button>
+                <button class="btn ${danger ? 'danger-fill' : 'primary'}" data-x="yes" ${raw(danger ? '' : 'autofocus')}>${confirm}</button>
             </div>`, { onClose: () => answer(false) });
         box.addEventListener('click', (e) => {
             const b = e.target.closest('[data-x]');
@@ -173,17 +207,43 @@ export function confirmDialog({ title, message, confirm = 'Continue', cancel = '
     });
 }
 
+/** Asked before throwing away what someone typed in a dialog or on a page. Resolves true to discard. */
+export const confirmDiscard = () => confirmDialog({
+    title: 'Discard your changes?', message: 'What you changed here isn’t saved yet.',
+    confirm: 'Discard', cancel: 'Keep editing', danger: true,
+});
+
 let toastTimer;
-export function toast(message, kind = 'good') {
+/**
+ * A message at the bottom. kind 'good' | 'bad'. Errors stay until closed (×); other messages go after a
+ * time that grows with their length. action: {label, run} adds a button, e.g. Undo.
+ */
+export function toast(message, kind = 'good', { action = null } = {}) {
     document.querySelectorAll('.toast').forEach((t) => t.remove());
+    clearTimeout(toastTimer);
     const t = document.createElement('div');
     t.className = `toast ${kind}`;
-    t.setAttribute('role', 'status');
-    mount(t, html`${icon(kind === 'bad' ? 'alert' : 'checkCircle', 'sm')}<span>${message}</span>`);
+    t.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+    mount(t, html`${icon(kind === 'bad' ? 'alert' : 'checkCircle', 'sm')}<span>${message}</span>${action ? html`<button type="button" class="toast-action" data-t="act">${action.label}</button>` : ''}<button type="button" class="toast-close" data-t="x" aria-label="Close" title="Close">${icon('x', 'xs')}</button>`);
+    const remove = () => { clearTimeout(toastTimer); t.classList.add('out'); setTimeout(() => t.remove(), 260); };
+    t.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-t]');
+        if (!b) return;
+        remove();
+        if (b.dataset.t === 'act') {
+            try { await action.run(); } catch (ex) { toast(String((ex && ex.message) || ex), 'bad'); }
+        }
+    });
     document.body.appendChild(t);
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 260); }, kind === 'bad' ? 5200 : 2600);
+    if (kind !== 'bad') toastTimer = setTimeout(remove, Math.min(10000, 2600 + String(message).length * 45 + (action ? 4000 : 0)));
 }
+
+// ---------- Help ----------
+export const GUIDE_URL = `https://github.com/${GITHUB_REPO}`;
+/** The guide's part about something: '#anchor' in the README, or 'docs/SETUP.md#anchor' */
+export const guideUrl = (where) => (where.startsWith('docs/') ? `${GUIDE_URL}/blob/main/${where}` : `${GUIDE_URL}${where.startsWith('#') ? where : `#${where}`}`);
+/** A small "?" next to a page title, opening the guide's part about that page */
+export const helpLink = (where, title = 'How this page works') => html`<a class="help-link" href="${guideUrl(where)}" target="_blank" rel="noopener" title="${title}" aria-label="${title} (opens the guide)">?</a>`;
 
 /** Disable a button while an async action runs. */
 export async function busy(btn, fn, label) {
@@ -211,10 +271,10 @@ export function whenLong(ms, now = Date.now()) {
     if (ms - now < 6.5 * 864e5 && ms > now) return `${DAYS[t.dow]}, ${hm(t)}`;
     return `${DAYS[t.dow].slice(0, 3)} ${t.day} ${MONTHS[t.mon]}, ${hm(t)}`;
 }
-/** "30 Nov, 10:02" */
+/** "30 Nov, 10:02 IST" */
 export function whenShort(ms) {
     const t = ist(ms);
-    return `${t.day} ${MONTHS[t.mon]}, ${hm(t)}`;
+    return `${t.day} ${MONTHS[t.mon]}, ${hm(t)} IST`;
 }
 export function dateShort(ymd) {
     const [, m, d] = String(ymd).split('-').map(Number);

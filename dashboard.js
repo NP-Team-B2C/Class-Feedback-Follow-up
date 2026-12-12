@@ -13,7 +13,7 @@ import { nextSlot, lastSlot, slotsOf, cleanSlots, isDefaultSlots } from './lib/s
 import { pendingUpdates, appliedAlready } from './lib/topic-sync.js';
 import { seedForSheet, choiceNow, tabChoiceNow } from './lib/renames.js';
 import { placesOf, entriesAt, needsNewDecision } from './lib/routing.js';
-import { html, mount, icon, avatar, nameOf, toast, confirmDialog, busy, whenLong, openLayer, segmented, plural } from './ui/kit.js';
+import { html, mount, icon, avatar, nameOf, toast, confirmDialog, confirmDiscard, busy, whenLong, openLayer, segmented, plural, GUIDE_URL, relative } from './ui/kit.js';
 import { NEW_TAB, hasLow } from './ui/page-new-topics.js';
 import * as overview from './ui/page-overview.js';
 import * as topics from './ui/page-topics.js';
@@ -42,7 +42,11 @@ const state = {
     me: null, sheetId: TEAM_SHEET_ID, store: null, model: null, loadError: null, loading: false,
     personal: {}, status: {}, runs: [], snapshot: null, autoRun: true,
     seed: null, seedDismissed: '',
-    sites: { metabase: null, uplevel: null },
+    sites: { metabase: null, uplevel: null, at: 0 },
+    // "N follow-ups due" from the last time they were checked (kept between visits)
+    followupsDue: null,
+    // The Email page has changes that aren't saved: asked before leaving it
+    emailDirty: false,
     route: 'overview',
     topics: { tab: '', filter: 'all', query: '' },
     newTopics: { selected: new Set() },
@@ -182,10 +186,11 @@ function renderSidebar() {
         }
         if (r === 'activity' && d.diffs.length) badge = html`<span class="badge accent" title="Changes to your topics">${d.diffs.length}</span>`;
         if (r === 'followups') {
-            const due = ((state.followups.data && state.followups.data.list) || []).filter((x) => x.status === 'due').length;
+            const due = state.followups.data ? (state.followups.data.list || []).filter((x) => x.status === 'due').length : (state.followupsDue ? state.followupsDue.count : 0);
             if (due) badge = html`<span class="badge" title="Follow-ups due">${due}</span>`;
         }
-        if (r === 'settings' && !ctx.ready() && !state.loading) badge = html`<span class="nav-dot" title="Setup not finished"></span>`;
+        if (r === 'overview' && !ctx.ready() && !state.loading) badge = html`<span class="nav-dot" title="Setup not finished"></span>`;
+        if (r === 'overview' && state.status && state.status.running) badge = html`<span class="nav-running" title="${state.status.progress || 'A run is going'}"></span>`;
         return html`<a href="#${r}" class="${state.route === r ? 'active' : ''}" title="${label}" aria-current="${state.route === r ? 'page' : 'false'}"><span class="nav-tile ${hue}">${icon(ic)}</span><span class="lbl">${label}</span>${badge}</a>`;
     }));
     const me = state.me;
@@ -194,7 +199,8 @@ function renderSidebar() {
         ${me ? html`<a class="pill ${send ? 'warn' : ''} mode-chip" href="#settings" title="How your emails go out">${icon(send ? 'send' : 'inbox', 'xs')}<span class="lbl">${send ? 'Sending automatically' : 'Saving drafts'}</span></a>` : ''}
         ${me
         ? html`<a class="account" href="#settings">${avatar(me.email, 32)}<div class="account-text"><div class="account-name">${me.name || nameOf(me.email)}</div><div class="account-mail">${me.email}</div></div></a>`
-        : html`<a class="account" href="#settings"><span class="row-icon gray">${icon('user')}</span><div class="account-text"><div class="account-name">Not connected</div><div class="account-mail">Connect Google in Settings</div></div></a>`}`);
+        : html`<a class="account" href="#overview"><span class="row-icon gray">${icon('user')}</span><div class="account-text"><div class="account-name">Not connected</div><div class="account-mail">Connect Google on Overview</div></div></a>`}
+        <a class="pill help-pill" href="${GUIDE_URL}" target="_blank" rel="noopener" title="How the extension works (opens the guide)">${icon('info', 'xs')}<span class="lbl">Help and guide</span></a>`);
 }
 
 // A link can point at one part of a page (data-anchor): scroll there once the page is drawn
@@ -266,6 +272,8 @@ ctx.ops.checkSites = async (btn) => {
         try {
             state.sites.metabase = await sites.metabase.check().then(() => 'ok', () => 'no');
             state.sites.uplevel = await sites.uplevel.check().then(() => 'ok', () => 'no');
+            state.sites.at = Date.now();
+            await save({ sitesCheck: { ...state.sites } });
         } finally {
             await sites.close();
         }
@@ -278,7 +286,7 @@ ctx.ops.setMode = async (mode) => {
     if (mode === 'send') {
         const ok = await confirmDialog({
             title: 'Send emails automatically?',
-            message: 'Runs will send emails to learners straight from your Gmail, with no review step. That includes your scheduled runs.\n\nYou can switch back to drafts any time.',
+            message: `Runs will send emails to learners straight from your Gmail, with no review step. That includes your scheduled runs.${followUpPrefs(state.personal).auto ? ' Your automatic follow-ups will be sent the same way.' : ''}\n\nYou can switch back to drafts any time.`,
             confirm: 'Turn on sending', danger: true,
         });
         if (!ok) return;
@@ -320,7 +328,9 @@ ctx.ops.savePersonal = async (changes) => {
 };
 
 /** Run now. range: dates chosen in the Choose dates dialog ({days} or {from, to}); confirmed: send mode already agreed there. */
-ctx.ops.run = async (_el, range = null, confirmed = false) => {
+let runStarting = false;
+ctx.ops.run = async (el, range = null, confirmed = false) => {
+    if (runStarting || (state.status && state.status.running)) return;
     if (state.personal.mode === 'send' && !confirmed) {
         const ok = await confirmDialog({
             title: 'Run and send emails now?',
@@ -329,9 +339,16 @@ ctx.ops.run = async (_el, range = null, confirmed = false) => {
         });
         if (!ok) return;
     }
-    const r = await chrome.runtime.sendMessage({ type: 'run', range });
-    if (r && r.error) throw new Error(r.error);
-    await refreshStatus();
+    runStarting = true;
+    try {
+        await busy(el && el.classList ? el : null, async () => {
+            const r = await chrome.runtime.sendMessage({ type: 'run', range });
+            if (r && r.error) throw new Error(r.error);
+            await refreshStatus();
+        }, 'Starting…');
+    } finally {
+        runStarting = false;
+    }
     render();
 };
 
@@ -387,7 +404,12 @@ ctx.ops.runWithDates = () => {
         if (b.dataset.x === 'no') close();
         else go();
     });
-    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); go(); } });
+    box.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || !e.target.matches('input')) return;
+        e.preventDefault();
+        // With sending on, Enter only moves to the red button: emailing learners takes a deliberate click
+        if (send) box.querySelector('[data-x="yes"]').focus(); else go();
+    });
 };
 
 ctx.ops.stop = async (btn) => {
@@ -397,7 +419,7 @@ ctx.ops.stop = async (btn) => {
     await refreshStatus();
     const live = $('live-run');
     if (live) mount(live, overview.runBlock(ctx));
-    toast('Stopping: drafts already made stay, the rest are picked up by the next run');
+    toast(state.personal.mode === 'send' ? 'Stopping: emails already sent stay sent; the rest are picked up by the next run' : 'Stopping: drafts already made stay; the rest are picked up by the next run');
 };
 
 /** Overview's filter (period, topics, person), remembered on this computer */
@@ -434,7 +456,12 @@ ctx.ops.loadFollowUps = async (fresh = false) => {
         const res = await chrome.runtime.sendMessage({ type: 'followups:list' });
         if (res && res.needsPermission) { state.gmailRead = false; f.data = null; }
         else if (res && res.error && !(res.list && res.list.length)) { f.error = res.error; f.data = null; }
-        else { f.data = res; f.checkedAt = Date.now(); }
+        else {
+            f.data = res;
+            f.checkedAt = Date.now();
+            state.followupsDue = { count: (res.list || []).filter((x) => x.status === 'due').length, at: f.checkedAt };
+            await save({ followupsDue: state.followupsDue });
+        }
     } catch (e) {
         f.error = String((e && e.message) || e);
     } finally {
@@ -471,6 +498,14 @@ ctx.ops.followUpNow = async (keys, btn) => {
 /** Save this person's follow-up choices (auto on/off, number, days, topics). */
 ctx.ops.saveFollowUpPrefs = async (changes, message) => {
     const now = followUpPrefs(state.personal);
+    if (changes.auto && !now.auto && state.personal.mode === 'send') {
+        const ok = await confirmDialog({
+            title: 'Send follow-ups automatically?',
+            message: 'Sending is on, so each run will send follow-ups to learners who haven’t replied, with no review step.',
+            confirm: 'Turn on', danger: true,
+        });
+        if (!ok) { render(); return; }
+    }
     if (changes.auto && !state.gmailRead) {
         const ok = await confirmDialog({
             title: 'Allow follow-ups to see your Gmail?',
@@ -478,22 +513,27 @@ ctx.ops.saveFollowUpPrefs = async (changes, message) => {
             confirm: 'Continue to Google',
         });
         if (!ok) { render(); return; }
-        await ctx.ops.allowGmailRead();
+        try {
+            await ctx.ops.allowGmailRead();
+        } catch (e) {
+            render(); // the switch goes back to off: nothing was saved
+            throw e;
+        }
     }
     await ctx.ops.savePersonal({ followUps: { ...now, ...changes } });
     render();
     if (message) toast(message);
 };
 
-ctx.ops.decide = async (className, date, tab) => {
-    await state.store.decide(className, date, tab);
+ctx.ops.decide = async (className, date, tab, el = null) => {
+    await busy(el, () => state.store.decide(className, date, tab), 'Saving…');
     await reload();
     render();
     toast(date ? `This session goes to ${tab}` : `Every session of this class goes to ${tab}`);
 };
 
 /** Sender/CC edits. changes: [{tab, row, section, topic, field, value}] */
-ctx.ops.saveCells = async (changes, message = 'Saved') => {
+ctx.ops.saveCells = async (changes, message = 'Saved', undo = null) => {
     const me = state.me.email;
     const before = myRoles(state.model.tabs, me);
     for (const c of changes) await state.store.setTopicCell(c);
@@ -503,7 +543,7 @@ ctx.ops.saveCells = async (changes, message = 'Saved') => {
         await save({ snapshot: state.snapshot });
     }
     render();
-    toast(message);
+    toast(message, 'good', undo ? { action: { label: 'Undo', run: () => ctx.ops.saveCells(undo, 'Undone') } } : {});
 };
 
 /**
@@ -563,18 +603,20 @@ ctx.ops.placeTopics = async (p, done = () => {}) => {
     render();
     // Low ratings waiting on a placed topic: drafted by its Sender's next run
     const low = ['add', 'new', 'alias'].includes(p.mode) ? waitingLow : [];
-    if (!low.length || !state.model) { toast(message); return; }
+    const undo = p.mode === 'none' ? { action: { label: 'Undo', run: () => ctx.ops.placeTopics({ mode: 'undo', names }) } } : {};
+    if (!low.length || !state.model) { toast(message, 'good', undo); return; }
     const sendersOf = (topic) => [...new Set((state.model.index.get(normKey(topic)) || []).map((e) => e.sender))];
     const mine = low.filter((t) => sendersOf(t).includes(me));
     const others = [...new Set(low.flatMap(sendersOf).filter((s) => s && s !== me))];
     if (mine.length && !state.status.running) {
         toast(message);
+        const sending = state.personal.mode === 'send';
         const ok = await confirmDialog({
-            title: 'Draft the waiting emails now?',
-            message: `You're the Sender for ${mine.length === 1 ? `“${mine[0]}”, which` : `${mine.length} of these topics, which`} had low ratings nobody was emailed about. A run now covers them, for classes up to 30 days old.`,
-            confirm: 'Run now', cancel: 'Later',
+            title: sending ? 'Send the waiting emails now?' : 'Draft the waiting emails now?',
+            message: `You're the Sender for ${mine.length === 1 ? `“${mine[0]}”, which` : `${mine.length} of these topics, which`} had low ratings nobody was emailed about. A run now covers them, for classes up to 30 days old.${sending ? ' Sending is on, so learners receive the emails straight away.' : ''}`,
+            confirm: sending ? 'Run and send' : 'Run now', cancel: 'Later', danger: sending,
         });
-        if (ok) await ctx.ops.run();
+        if (ok) await ctx.ops.run(null, null, true);
         return;
     }
     const noSender = low.filter((t) => !sendersOf(t).some(Boolean));
@@ -685,11 +727,13 @@ document.addEventListener('click', (e) => {
     if (a) { e.preventDefault(); const fn = ACTIONS[a.dataset.action]; if (fn) guard(() => fn(a, e)); }
 });
 document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.target.closest('.layer')) return;
-    const submit = e.target.closest('[data-enter]');
-    if (submit) { e.preventDefault(); const fn = ACTIONS[submit.dataset.enter]; if (fn) guard(() => fn(submit, e)); return; }
+    if ((e.key !== 'Enter' && e.key !== ' ') || e.target.closest('.layer')) return;
+    // Rows that act as buttons answer to Enter and Space, like buttons do
     const row = e.target.closest('[data-action][tabindex]');
-    if (row && e.target === row) { const fn = ACTIONS[row.dataset.action]; if (fn) guard(() => fn(row, e)); }
+    if (row && e.target === row) { e.preventDefault(); const fn = ACTIONS[row.dataset.action]; if (fn) guard(() => fn(row, e)); return; }
+    if (e.key !== 'Enter') return;
+    const submit = e.target.closest('[data-enter]');
+    if (submit) { e.preventDefault(); const fn = ACTIONS[submit.dataset.enter]; if (fn) guard(() => fn(submit, e)); }
 });
 document.addEventListener('input', (e) => {
     if (e.target.closest('.layer')) return;
@@ -701,7 +745,23 @@ document.addEventListener('change', (e) => {
     const el = e.target.closest('[data-change]');
     if (el) { const fn = ACTIONS[`change:${el.dataset.change}`]; if (fn) guard(() => fn(el, e)); }
 });
-window.addEventListener('hashchange', () => { render(); if (!jumpToAnchor()) window.scrollTo(0, 0); });
+window.addEventListener('hashchange', async () => {
+    if (state.emailDirty && state.route === 'email' && routeFromHash() !== 'email') {
+        const target = location.hash;
+        history.replaceState(null, '', `${location.pathname}${location.search}#email`);
+        if (!(await confirmDiscard())) return;
+        state.emailDirty = false;
+        history.replaceState(null, '', `${location.pathname}${location.search}${target}`);
+    }
+    render();
+    if (!jumpToAnchor()) window.scrollTo(0, 0);
+});
+window.addEventListener('beforeunload', (e) => { if (state.emailDirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/** Re-draw after something changed in the background, without wiping unsaved typing on the Email page */
+function softRender() {
+    if (state.route === 'email' && state.emailDirty) { derived = derive(); renderSidebar(); } else render();
+}
 
 // ---------- Live status ----------
 
@@ -715,15 +775,25 @@ async function poll() {
         // A run just finished: it may have added decisions, Drafted rows or unplaced topics
         state.runs = (await local('runs')).runs || [];
         await reload();
-        if (state.route === 'email') { derived = derive(); renderSidebar(); } else render();
+        softRender();
         const r = st.lastRun;
         const verb = r && r.mode === 'send' ? 'sent' : 'drafted';
         // Follow up now also uses the run lock, but isn't a run: it reports on its own page
-        if (r && lastAt(r) !== lastAt(before.lastRun)) toast(r.error ? 'The run stopped. See Overview for why.' : r.stopped ? `Run stopped: ${r.drafted.length} ${verb} before stopping` : `Run finished: ${r.drafted.length} ${verb}`, r.error ? 'bad' : 'good');
+        if (r && lastAt(r) !== lastAt(before.lastRun)) {
+            const fu = r.followUps || {};
+            const failed = (r.failed || []).length + ((fu.failed || []).length);
+            const skipped = (r.skipped || []).length;
+            const text = r.error ? 'The run stopped before finishing. Overview says why and what to do.'
+                : `Run ${r.stopped ? 'stopped' : 'finished'}: ${r.drafted.length} ${verb}${skipped ? `, ${skipped} skipped` : ''}${failed ? `, ${failed} failed (see Activity)` : ''}`;
+            toast(text, r.error || failed ? 'bad' : 'good');
+        }
         return;
     }
+    renderSidebar();
     const live = $('live-run');
     if (live) mount(live, overview.runBlock(ctx));
+    const fl = $('fu-live');
+    if (fl) mount(fl, followups.liveBlock(ctx));
 }
 
 async function loadSeed() {
@@ -731,7 +801,9 @@ async function loadSeed() {
 }
 
 (async function boot() {
-    const l = await local(['personal', 'snapshot', 'runs', 'autoRun', 'lastRun', 'seedDismissed', 'overviewFilter']);
+    const l = await local(['personal', 'snapshot', 'runs', 'autoRun', 'lastRun', 'seedDismissed', 'overviewFilter', 'sitesCheck', 'followupsDue']);
+    if (l.sitesCheck) state.sites = { ...state.sites, ...l.sitesCheck };
+    state.followupsDue = l.followupsDue || null;
     state.overviewFilter = cleanFilter(l.overviewFilter);
     state.seed = await loadSeed().catch(() => null);
     state.seedDismissed = l.seedDismissed || '';
@@ -755,7 +827,7 @@ async function loadSeed() {
     // Look for a newer version now if the last look was a while ago (the service worker also does, every few hours)
     const u = state.status.update;
     if (!u || !u.checkedAt || Date.now() - u.checkedAt > 30 * 60 * 1000) {
-        chrome.runtime.sendMessage({ type: 'update:check' }).then(async () => { await refreshStatus(); render(); }).catch(() => {});
+        chrome.runtime.sendMessage({ type: 'update:check' }).then(async () => { await refreshStatus(); softRender(); }).catch(() => {});
     }
     if (state.me && state.sheetId) {
         state.loading = true;

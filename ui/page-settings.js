@@ -5,7 +5,7 @@ import { slotsOf, describeSlots, DAY_CHOICES, parseDay, timeText, onDay, isDefau
 import { followUpPrefs } from '../lib/followups.js';
 import { myRoles } from '../lib/roles.js';
 import { PLACE_SEP } from '../lib/routing.js';
-import { html, icon, avatar, nameOf, toast, whenLong, relative, plural, segmented, toggle, getTheme, setTheme } from './kit.js';
+import { html, icon, avatar, nameOf, toast, whenLong, relative, plural, segmented, toggle, getTheme, setTheme, helpLink, GUIDE_URL } from './kit.js';
 
 /** The tabs and topics this person is Sender for, to choose from for follow-ups */
 function senderTopics(ctx) {
@@ -30,7 +30,7 @@ function followUpGroup(ctx) {
                 <div class="row-icon hue-indigo">${icon('reply', 'sm')}</div>
                 <div class="row-main"><div class="row-title">Follow up automatically</div>
                     <div class="row-sub">${p.auto
-                        ? `Each run sends up to ${plural(p.count, 'follow-up')}, ${p.days} days after each email, while there's no reply`
+                        ? `Each run ${s.personal.mode === 'send' ? 'sends' : 'drafts'} up to ${plural(p.count, 'follow-up')}, ${p.days} days after each email, while there's no reply`
                         : 'Off: follow up by hand on the Follow-ups page'}</div></div>
                 ${toggle('fu-auto', p.auto, 'Follow up automatically')}
             </div>
@@ -46,11 +46,11 @@ function followUpGroup(ctx) {
             </div>
             <div class="row">
                 <div class="row-main"><div class="row-title">Topics</div>
-                    <div class="row-sub">${chosen ? plural(chosen.size, 'tab or topic', 'tabs and topics') + ' chosen' : 'Every topic you are Sender for'}</div></div>
+                    <div class="row-sub">${chosen ? plural(chosen.size, 'program or topic', 'programs and topics') + ' chosen' : 'Every topic you are Sender for'}</div></div>
                 ${segmented('fu-topics', [{ value: 'all', label: 'All my topics' }, { value: 'chosen', label: 'Choose' }], chosen ? 'chosen' : 'all')}
             </div>
             ${chosen ? html`<div class="topic-pick">${mine.length ? mine.map((t) => html`
-                <label><input type="checkbox" data-change="fu-topic" data-value="${t.tab}" ${chosen.has(t.tab) ? 'checked' : ''}><b>${t.tab}</b><span class="faint small">whole tab</span></label>
+                <label><input type="checkbox" data-change="fu-topic" data-value="${t.tab}" ${chosen.has(t.tab) ? 'checked' : ''}><b>${t.tab}</b><span class="faint small">whole program</span></label>
                 <div class="sub">${t.topics.map((topic) => {
                     const v = `${t.tab}${PLACE_SEP}${topic}`;
                     return html`<label><input type="checkbox" data-change="fu-topic" data-value="${v}" ${chosen.has(v) || chosen.has(t.tab) ? 'checked' : ''} ${chosen.has(t.tab) ? 'disabled' : ''}>${topic}</label>`;
@@ -65,8 +65,9 @@ function followUpGroup(ctx) {
         <div class="group-foot">Your own choice: it doesn't change anyone else's. Follow-ups are replies in the learner's thread, and go out the same way as your emails (${s.personal.mode === 'send' ? 'sent straight away' : 'as drafts for you to send'}). The texts are on the Email page. You can always follow up by hand on the Follow-ups page.</div>`;
 }
 
-function siteRow(name, glyph, hue, status, url) {
-    const text = status === 'ok' ? 'Signed in' : status === 'no' ? 'Not signed in' : 'Not checked yet';
+function siteRow(name, glyph, hue, status, url, at = 0) {
+    const when = at ? ` · checked ${relative(at)}` : '';
+    const text = status === 'ok' ? `Signed in${when}` : status === 'no' ? `Not signed in${when}` : 'Not checked yet: click Check now';
     const dot = status === 'ok' ? 'good' : status === 'no' ? 'bad' : '';
     return html`<div class="row">
         <div class="row-icon ${hue}">${icon(glyph, 'sm')}</div>
@@ -96,10 +97,15 @@ function topicListRow(ctx) {
     return html`<div class="row">
         <div class="row-icon hue-violet">${icon('sparkle', 'sm')}</div>
         <div class="row-main"><div class="row-title">New topics from the latest KYPs</div>
-            <div class="row-sub">${[u.fresh ? plural(u.fresh, 'new topic') : '', u.renamed ? `${u.renamed} renamed` : '', u.moved ? `${u.moved} moved to their own section` : '', u.linked ? `${plural(u.linked, 'topic')} linked to more Uplevel names` : '', u.retired ? `${u.retired} to move to Older curriculum` : ''].filter(Boolean).join(', ')} in ${plural(u.tabs.length, 'tab')}${v ? ` · KYPs as of ${v}` : ''}</div></div>
+            <div class="row-sub">${[u.fresh ? plural(u.fresh, 'new topic') : '', u.renamed ? `${u.renamed} renamed` : '', u.moved ? `${u.moved} moved to their own section` : '', u.linked ? `${plural(u.linked, 'topic')} linked to more Uplevel names` : '', u.retired ? `${u.retired} to move to Older curriculum` : ''].filter(Boolean).join(', ')} in ${plural(u.tabs.length, 'program')}${v ? ` · KYPs as of ${v}` : ''}</div></div>
         <button class="btn sm primary" data-action="review-update">Review</button>
     </div>`;
 }
+
+const problemRow = (p) => html`<div class="row">
+    <div class="row-icon warn">${icon('alert', 'sm')}</div>
+    <div class="row-main"><div class="row-title">${p.message}</div><div class="row-sub">In the team sheet: ${p.tab}${p.row ? `, row ${p.row}` : ''}</div></div>
+</div>`;
 
 /** Where cohorts come from: every cohort of each learner and class, or question 600's one per learner. */
 function cohortSourceRow(m, last) {
@@ -113,11 +119,11 @@ function cohortSourceRow(m, last) {
     if (ran) {
         return html`<div class="row"><div class="row-icon warn">${icon('alert', 'sm')}</div>
             <div class="row-main"><div class="row-title">Only one cohort per learner</div>
-                <div class="row-sub">Metabase question ${q} shows one of each learner's cohorts and not the class's, so more sessions wait for a pick. To fix it, set metabase_question in the sheet's Settings tab to ${TEAM_QUESTION_ID}, the team's ratings question.</div></div></div>`;
+                <div class="row-sub">The ratings come from an older Metabase question that shows only one cohort per learner, so more sessions wait for a pick on Decisions. Ask whoever looks after the team sheet to switch it to the team's ratings question (${TEAM_QUESTION_ID}).</div></div></div>`;
     }
     return html`<div class="row"><div class="row-icon hue-teal">${icon('users', 'sm')}</div>
-        <div class="row-main"><div class="row-title">Ratings come from Metabase question ${q}</div>
-            <div class="row-sub">After the next run this shows whether it lists every cohort of each learner and class.</div></div></div>`;
+        <div class="row-main"><div class="row-title">Ratings come from Metabase (question ${q})</div>
+            <div class="row-sub">After the next run, this shows whether each learner's cohorts are all known.</div></div></div>`;
 }
 
 export function render(ctx) {
@@ -131,7 +137,7 @@ export function render(ctx) {
     const theme = getTheme();
     return html`<div class="page" style="max-width:780px">
         <header class="page-head"><div>
-            <h1 class="title">Settings</h1>
+            <h1 class="title">Settings${helpLink('docs/SETUP.md#c-install-and-connect-everyone', 'Setting up the extension')}</h1>
             <p class="subtitle">Your account, the team sheet, and how your emails go out.</p>
         </div></header>
 
@@ -149,14 +155,15 @@ export function render(ctx) {
                     <button class="btn primary" data-action="connect">Connect Google</button>
                 </div>`}
         </div>
-        ${!GOOGLE_CLIENT_ID ? html`<div class="group-foot text-bad">The Google client ID isn't set in lib/config.js, so sign-in can't work yet. See docs/SETUP.md, part A.</div>` : ''}
+        ${!GOOGLE_CLIENT_ID ? html`<div class="group-foot text-bad">Google sign-in isn't set up in this copy of the extension yet. Ask whoever shared it with you.</div>` : ''}
 
         <div class="group-title">Team sheet</div>
         <div class="group">
             <div class="row">
                 <div class="row-icon ${m ? 'good' : s.loadError ? 'bad' : 'gray'}">${icon('table', 'sm')}</div>
                 <div class="row-main"><div class="row-title">${m ? m.title : 'Team sheet'}</div>
-                    <div class="row-sub">${m ? `The team's shared sheet · ${m.programTabs.length} program tabs` : !me ? 'Opens once you connect Google' : s.loadError || 'Loading…'}</div></div>
+                    <div class="row-sub">${m ? `The team's shared sheet · ${plural(m.programTabs.length, 'program')}` : !me ? 'Opens once you connect Google' : s.loadError ? `${s.loadError} If it keeps happening, ask the sheet's owner to share it with you as an Editor.` : 'Loading…'}</div></div>
+                ${s.loadError ? html`<button class="btn sm primary" data-action="sheet-retry">${icon('refresh', 'xs')} Retry</button>` : ''}
                 <a class="btn sm" href="${TEAM_SHEET_URL}" target="_blank">${icon('external', 'xs')} Open</a>
             </div>
             ${m && s.seed ? topicListRow(ctx) : ''}
@@ -165,10 +172,10 @@ export function render(ctx) {
 
         <div class="group-title">Metabase and Uplevel</div>
         <div class="group">
-            ${siteRow('Metabase', 'database', 'hue-indigo', s.sites.metabase, METABASE_URL)}
-            ${siteRow('Uplevel', 'graduation', 'hue-teal', s.sites.uplevel, UPLEVEL_URL)}
+            ${siteRow('Metabase', 'database', 'hue-indigo', s.sites.metabase, METABASE_URL, s.sites.at)}
+            ${siteRow('Uplevel', 'graduation', 'hue-teal', s.sites.uplevel, UPLEVEL_URL, s.sites.at)}
         </div>
-        <div class="group-foot row-flex">The extension uses your logins in this Chrome. <button class="btn plain sm" data-action="check-sites">${icon('refresh', 'xs')} Check now</button></div>
+        <div class="group-foot row-flex">The extension uses your logins in this Chrome. Checking opens each site briefly in the background. <button class="btn plain sm" data-action="check-sites">${icon('refresh', 'xs')} Check now</button></div>
 
         <div class="group-title">How emails go out</div>
         <div class="group"><div class="mode-cards" role="radiogroup">
@@ -216,23 +223,26 @@ export function render(ctx) {
             <div class="row-main"><div class="row-title">Cohort name contains “${r.text}”</div>
                 <div class="row-sub">${r.places.join(' · ')}${r.note ? ` — ${r.note}` : ''}</div></div>
         </div>`) : html`<div class="row"><div class="row-main"><div class="row-title">No cohorts listed</div><div class="row-sub">Every shared class session waits for a pick on the Decisions page.</div></div></div>`}</div>
-        <div class="group-foot">When a topic is in programs with different Senders, each learner goes to the program their cohort matches. Change this in the team sheet's Cohorts tab.</div>
+        <div class="group-foot">When a topic is in programs with different Senders, each learner goes to the program their cohort matches. These rules are in the team sheet (Cohorts tab); new programs made in the extension add one.</div>
 
         <div class="group-title" id="sheet-health">Team sheet health</div>
         <div class="group">
-            ${m.problems.length ? m.problems.slice(0, 25).map((p) => html`<div class="row">
-                <div class="row-icon warn">${icon('alert', 'sm')}</div>
-                <div class="row-main"><div class="row-title">${p.message}</div><div class="row-sub">${p.tab}${p.row ? `, row ${p.row}` : ''}</div></div>
-            </div>`) : html`<div class="row"><div class="row-icon good">${icon('check', 'sm')}</div><div class="row-main"><div class="row-title">No problems found</div><div class="row-sub">Emails, Senders and decisions all check out.</div></div></div>`}
+            ${m.problems.length ? html`${m.problems.slice(0, 3).map((p) => problemRow(p))}
+                ${m.problems.length > 3 ? html`<details class="more-problems"><summary class="row small muted">Show ${plural(m.problems.length - 3, 'more problem')}</summary>${m.problems.slice(3, 50).map((p) => problemRow(p))}</details>` : ''}` : html`<div class="row"><div class="row-icon good">${icon('check', 'sm')}</div><div class="row-main"><div class="row-title">No problems found</div><div class="row-sub">Emails, Senders and decisions all check out.</div></div></div>`}
         </div>
         ` : ''}
 
         <div class="group-title">About</div>
         <div class="group">
             ${versionRows(ctx, ctx.state.updateFolderChosen)}
-            <div class="row"><div class="row-main"><div class="row-title">Extension ID</div><div class="row-sub"><code>${chrome.runtime.id}</code></div></div></div>
-            <div class="row"><div class="row-main"><div class="row-title">Google redirect URI</div><div class="row-sub"><code>${redirect}</code></div></div>
-                <button class="btn sm quiet" data-action="copy" data-text="${redirect}">${icon('copy', 'xs')} Copy</button></div>
+            <div class="row"><div class="row-icon hue-blue">${icon('info', 'sm')}</div>
+                <div class="row-main"><div class="row-title">Help</div><div class="row-sub">The guide explains how topics, runs, follow-ups and updates work. For anything else, ask whoever shared the extension with you.</div></div>
+                <a class="btn sm" href="${GUIDE_URL}" target="_blank" rel="noopener">${icon('external', 'xs')} Open the guide</a></div>
+            <details class="tech"><summary class="row small muted">For setup and support (technical details)</summary>
+                <div class="row"><div class="row-main"><div class="row-title">Extension ID</div><div class="row-sub"><code>${chrome.runtime.id}</code></div></div></div>
+                <div class="row"><div class="row-main"><div class="row-title">Google redirect URI</div><div class="row-sub"><code>${redirect}</code></div></div>
+                    <button class="btn sm quiet" data-action="copy" data-text="${redirect}">${icon('copy', 'xs')} Copy</button></div>
+            </details>
         </div>
     </div>`;
 }
@@ -242,6 +252,7 @@ export function actions(ctx) {
         connect: (el) => ctx.ops.connect(el),
         disconnect: () => ctx.ops.disconnect(),
         'check-sites': (el) => ctx.ops.checkSites(el),
+        'sheet-retry': (el) => ctx.ops.reload(el),
         'set-mode': (el) => ctx.ops.setMode(el.dataset.mode),
         'change:auto-run': (el) => ctx.ops.setAutoRun(el.checked),
         'change:slot-day': (el) => {
@@ -251,7 +262,7 @@ export function actions(ctx) {
         },
         'change:slot-time': (el) => {
             const [hour, minute] = String(el.value).split(':').map(Number);
-            if (!Number.isInteger(hour) || !Number.isInteger(minute)) return null; // cleared: keep the saved time
+            if (!Number.isInteger(hour) || !Number.isInteger(minute)) { ctx.render(); toast('A run time needs a time. The saved one is kept.', 'bad'); return null; }
             const slots = slotsOf(ctx.state.personal).map((x) => ({ ...x }));
             Object.assign(slots[Number(el.dataset.i)], { hour, minute });
             return ctx.ops.setSlots(slots);

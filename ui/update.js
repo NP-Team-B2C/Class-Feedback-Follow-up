@@ -120,29 +120,31 @@ export async function startUpdate(ctx) {
     if (ctx.state.status && ctx.state.status.running) { toast('Wait for the run to finish, then update.', 'bad'); return; }
     const u = updateInfo(ctx);
     let dir = await savedFolder();
+    let busy = false;
     const { box, close } = openLayer(html`
         <h2 class="dialog-title">Update to ${u.latest ? `version ${u.latest}` : 'the latest version'}</h2>
         <p class="dialog-text" id="up-text">${dir
             ? 'The new files are written into the extension’s folder, then it restarts and opens again. About a minute. Your settings, sign-ins and drafts stay as they are.'
-            : 'First time only: pick the folder the extension was loaded from. On chrome://extensions, Class Feedback Follow-up shows it as “Loaded from”. Chrome then asks to let the extension edit that folder: allow it.'}</p>
+            : html`First time only: pick the folder the extension was loaded from. Chrome's Extensions page shows it as <b>Loaded from</b> on Class Feedback Follow-up. Chrome then asks to let the extension edit that folder: allow it. <button type="button" class="btn sm quiet" data-x="where">${icon('external', 'xs')} Show me where</button>`}</p>
         <div class="update-progress" id="up-progress" hidden><div class="spinner"></div><span id="up-step">Starting</span></div>
         <div class="error-text" id="up-err"></div>
         <div class="dialog-actions" id="up-actions">
             <button class="btn" data-x="no">Cancel</button>
             ${dir ? '' : html`<button class="btn quiet" data-x="manual">Update by hand</button>`}
             <button class="btn primary" data-x="go">${dir ? 'Update now' : 'Choose the folder and update'}</button>
-        </div>`);
+        </div>`, { canClose: () => !busy });
     const $ = (id) => box.querySelector(id);
     const fail = (text, again = 'Try again') => {
         $('#up-progress').hidden = true;
         $('#up-err').textContent = text;
         mount($('#up-actions'), html`<button class="btn" data-x="no">Close</button><button class="btn quiet" data-x="manual">Update by hand</button><button class="btn primary" data-x="go">${again}</button>`);
     };
-    let busy = false;
     box.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-x]');
         if (!b || busy) return;
         if (b.dataset.x === 'no') { close(); return; }
+        // The extension's own entry on Chrome's Extensions page, where "Loaded from" shows the folder
+        if (b.dataset.x === 'where') { chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` }); return; }
         if (b.dataset.x === 'manual') { close(); manualSteps(); return; }
         busy = true;
         $('#up-err').textContent = '';
@@ -168,7 +170,7 @@ export async function startUpdate(ctx) {
             setTimeout(() => chrome.runtime.reload(), 500);
         } catch (ex) {
             busy = false;
-            if (ex && ex.name === 'AbortError') { mount($('#up-actions'), html`<button class="btn" data-x="no">Cancel</button><button class="btn primary" data-x="go">Choose the folder and update</button>`); return; }
+            if (ex && ex.name === 'AbortError') { mount($('#up-actions'), html`<button class="btn" data-x="no">Cancel</button><button class="btn quiet" data-x="manual">Update by hand</button><button class="btn primary" data-x="go">Choose the folder and update</button>`); return; }
             const wrongFolder = /isn't the folder/.test(String(ex && ex.message));
             if (wrongFolder) {
                 // Forget it, so the next try asks for the folder again
